@@ -1,0 +1,5 @@
+{
+    "name": "HammerForge.CompileLog",
+    "includePlatforms": ["Editor"],
+    "autoReferenced": false
+}

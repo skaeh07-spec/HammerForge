@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a187246822bbb47529482707f3e0eff8, type: 3}
+  m_Name: GoogleMobileAdsSettings
+  m_EditorClassIdentifier: GoogleMobileAds.Editor::GoogleMobileAds.Editor.GoogleMobileAdsSettings
+  adMobAndroidAppId: 
+  adMobIOSAppId: ca-app-pub-5099368754095730~8484019195
+  enableKotlinXCoroutinesPackagingOption: 1
+  enableGradleBuildPreProcessor: 1
+  disableOptimizeInitialization: 0
+  disableOptimizeAdLoading: 0
+  userTrackingUsageDescription: "\uB9DE\uCDA4 \uAD11\uACE0\uB97C \uBCF4\uC5EC\uC8FC\uB294
+    \uB370 \uC0AC\uC6A9\uB3FC\uC694. \uD5C8\uC6A9\uD558\uC9C0 \uC54A\uC544\uB3C4
+    \uAC8C\uC784\uC740 \uADF8\uB300\uB85C \uD560 \uC218 \uC788\uC5B4\uC694."
+  userLanguage: en
+  overrideDefaultGmaAndroidSdk: 0
+  selectedGmaAndroidSdk: 0
+  enableExternalDependencyManager: 1
+  edmPackageDetected: 0
+  addedEdmVersion: 
+  debugGeography: 0
+  testDeviceHashedIds: []
