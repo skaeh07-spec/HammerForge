@@ -7,9 +7,9 @@ A pixel-art iOS mobile game built in Unity: time your hammer strikes to forge we
 > 망치 타이밍으로 무기를 단조하고, 4인 파티로 몬스터 웨이브와 보스를 상대하는 픽셀아트 모바일 게임 (Unity, iOS).
 
 <p align="center">
-  <img src="Docs/screenshots/menu.png" width="260" alt="Main menu">
+  <img src="docs/screenshots/menu.png" width="260" alt="Main menu">
   &nbsp;&nbsp;
-  <img src="Docs/screenshots/forge.png" width="260" alt="Forging a weapon mid-wave">
+  <img src="docs/screenshots/forge.png" width="260" alt="Forging a weapon mid-wave">
 </p>
 
 ## Gameplay
