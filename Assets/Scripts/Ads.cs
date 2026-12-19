@@ -9,7 +9,7 @@ namespace HammerForge
     public static class Ads
     {
         // 출시할 때만 false로 바꿀 것
-        public const bool UseTestAds = true;
+        public const bool UseTestAds = false;
 
         public enum Slot { Revive, Gold2x, Ticket }
         const string TestRewarded = "ca-app-pub-3940256099942544/1712485313";   // 구글 공식 iOS 보상형 테스트 ID
@@ -45,7 +45,7 @@ namespace HammerForge
             RewardedAd.Load(Id(s), new AdRequest(), (ad, err) =>
             {
                 loading[i] = false;
-                if (err != null || ad == null) return;   // 실패하면 다음에 다시 시도
+                if (err != null || ad == null) { Debug.LogWarning("[Ads] load fail " + s + ": " + err); return; }   // 실패하면 다음에 다시 시도
                 ads[i] = ad;
             });
         }
