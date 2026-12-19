@@ -268,6 +268,7 @@ namespace HammerForge
 
             var cgo = new GameObject("Canvas");
             var canvas = cgo.AddComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.pixelPerfect = true; // 글자·도트를 화면 픽셀에 맞춰 찍음 (글자마다 도트 굵기가 달라 보이는 것 방지)
             var scaler = cgo.AddComponent<CanvasScaler>(); this.scaler = scaler;
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(400, 760);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
@@ -886,7 +887,7 @@ namespace HammerForge
             Clear(subContent);
             subContent.anchoredPosition = Vector2.zero;
             float cw = CanvasW(), pad = Mathf.Max(16, (cw - 440) / 2), inner = cw - pad * 2, cell = (inner - 16) / 3f;
-            subContent.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)pad, (int)pad, 54, 48);
+            subContent.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)pad, (int)pad, 54, page == "armory" ? ArmBottom : 48);
             var C = subContent;
 
             // 머리줄: 뒤로 + 제목 + 골드
@@ -906,10 +907,10 @@ namespace HammerForge
             // 페이지가 바뀔 때만 카드 등장 움직임 (같은 페이지 갱신 땐 그대로)
             if (page != lastSubPage) for (int i = 1; i < C.childCount; i++) StartCoroutine(Rise((RectTransform)C.GetChild(i), (i - 1) * 0.04f));
             lastSubPage = page;
-            // 화면에 다 들어가면 스크롤 막기 (뽑기는 항상 고정)
+            // 화면에 다 들어가면 스크롤 막기 (뽑기·무기고는 항상 고정)
             LayoutRebuilder.ForceRebuildLayoutImmediate(C);
             float vh = ((RectTransform)C.parent).rect.height, over = C.rect.height - vh;
-            bool canScroll = page != "gacha" && over > 1;
+            bool canScroll = page != "gacha" && page != "armory" && over > 1;
             subSR.StopMovement(); subSR.vertical = canScroll;
             C.anchoredPosition = new Vector2(0, canScroll && samePage ? Mathf.Clamp(keepY, 0, over) : 0);
         }
@@ -965,6 +966,7 @@ namespace HammerForge
 
         // ---------- 무기고: 직업 탭 → 아이콘 격자 → 아래 상세 ----------
         int armCls; string armPick;
+        const int ArmTop = 54, ArmBottom = 20;   // 무기고 위아래 여백 (한 화면에 맞추려고 아래를 줄임)
         void ArmoryPage(RectTransform C, float inner)
         {
             // 직업 탭
@@ -1021,11 +1023,22 @@ namespace HammerForge
             }
 
             // 아이콘 격자 (글자 없이, 테두리 색 = 희귀도)
-            float cell = (inner - 24) / 4f;
+            // 스크롤 없이 한 화면에 다 들어가게: 남는 높이에 맞춰 칸 크기를 정함 (모자라면 한 줄에 5~6칸)
+            var list = new List<Weapon>(); foreach (var x in DB.Weapons) if (x.cls == armCls) list.Add(x);
+            float vh = ((RectTransform)C.parent).rect.height; if (vh < 100) vh = 760;
+            float avail = vh - (ArmTop + ArmBottom + 10 * 4 + 48 + 70 + 218 + 46);
+            int cols = 4; float cell = 0;
+            for (; cols <= 6; cols++)
+            {
+                int rows = Mathf.CeilToInt(list.Count / (float)cols);
+                cell = Mathf.Floor(Mathf.Min((inner - 8 * (cols - 1)) / cols, (avail - 8 * (rows - 1)) / rows));
+                if (cell >= 64) break;
+            }
+            cols = Mathf.Min(cols, 6);
             var grid = Gfx.Rect("Grid", C);
             var gl = grid.gameObject.AddComponent<GridLayoutGroup>();
-            gl.cellSize = new Vector2(cell, cell); gl.spacing = new Vector2(8, 8); gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 4;
-            var list = new List<Weapon>(); foreach (var x in DB.Weapons) if (x.cls == armCls) list.Add(x);
+            gl.cellSize = new Vector2(cell, cell); gl.spacing = new Vector2(8, 8); gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = cols;
+            gl.childAlignment = TextAnchor.UpperCenter;
             list.Sort((x1, x2) => { int o1 = save.Owns(x1.id) ? 0 : 1, o2 = save.Owns(x2.id) ? 0 : 1; return o1 != o2 ? o1.CompareTo(o2) : x2.r.CompareTo(x1.r); });
             foreach (var x in list)
             {
@@ -1987,10 +2000,11 @@ namespace HammerForge
             furnaceGlow.color = new Color(1, 0.5f, 0.2f, 0.35f + 0.08f * fl);
         }
 
-        // 망치 휘두르기: 들고 있기 → 내려치는 중(기울어짐) → 쾅(납작하게 닿음) → 살짝 튕김 → 다시 들어올림
-        // 각도마다 도트 그림을 따로 그려 둬서 돌려도 도트가 안 깨짐. anc = 그림 가운데에서 망치 머리 바닥까지(도트 칸)
-        static readonly string[] hamFr = { "hammer", "hammer_15", "hammer_0", "hammer_6" };
-        static readonly Vector2[] hamAnc = { new Vector2(-4.75f, 12.73f), new Vector2(-9.54f, 10.18f), new Vector2(-13f, 10.5f), new Vector2(-12.01f, 10.45f) };
+        // 망치 휘두르기: 손잡이 끝(손)을 축으로 머리를 왼쪽 위로 들었다가 → 내려치는 중 → 쾅(납작하게 닿음) → 살짝 튕김 → 다시 들어올림
+        // 각도마다 도트 그림을 따로 그려 둬서 돌려도 도트가 안 깨짐. piv = 그림 가운데에서 손잡이 끝(축)까지(도트 칸)
+        static readonly string[] hamFr = { "hammer", "hammer_15", "hammer_0", "hammer_6" };   // 38도, 16도, 0도(쾅), 6도
+        static readonly Vector2[] hamPiv = { new Vector2(13.5f, 10.5f), new Vector2(15f, 6.5f), new Vector2(14.5f, -0.5f), new Vector2(15f, 2.5f) };
+        static readonly Vector2 hamFaceToPiv = new Vector2(27.5f, -11f);   // 쾅 그림에서 머리 바닥 가운데 → 손잡이 끝
         void PoseHammer(Image img, float t, float barTop, float raise, float faceX)
         {
             int f; float h;
@@ -1998,12 +2012,13 @@ namespace HammerForge
             else if (t < 0.035f) { f = 1; h = 0.3f; }        // 내려치는 중
             else if (t < 0.11f) { f = 2; h = 0; }            // 쾅
             else if (t < 0.16f) { f = 3; h = 0.1f; }         // 튕김
-            else { f = 0; float k = (t - 0.16f) / 0.10f; h = 0.25f + 0.75f * (1 - (1 - k) * (1 - k)); }   // 다시 들기 (점점 느려짐)
+            else { float k = (t - 0.16f) / 0.10f; f = k < 0.5f ? 1 : 0; h = 0.25f + 0.75f * (1 - (1 - k) * (1 - k)); }   // 다시 들기 (점점 느려짐)
             h = Mathf.Round(h * 10) / 10;   // 계단식 움직임
             Gfx.SetPix(img, hamFr[f], 4);
             var sz = img.rectTransform.sizeDelta;
-            float fy = barTop + 2 - h * raise;
-            Gfx.At(img.rectTransform, Mathf.Round(faceX - hamAnc[f].x * 4), Mathf.Round(fy - hamAnc[f].y * 4), sz.x, sz.y);
+            // 축(손) 위치: 쾅 할 때 머리 바닥이 쇳덩이에 닿는 자리 기준. 들 때는 팔도 조금 같이 올라감
+            float px = faceX + hamFaceToPiv.x * 4, py = barTop + 2 + hamFaceToPiv.y * 4 - h * raise * 0.4f;
+            Gfx.At(img.rectTransform, Mathf.Round(px - hamPiv[f].x * 4), Mathf.Round(py - hamPiv[f].y * 4), sz.x, sz.y);
         }
 
         /// 이미 맨 위면 아무것도 안 함 (순서를 바꾸면 화면 전체를 다시 그려서 매 프레임 하면 느려짐)

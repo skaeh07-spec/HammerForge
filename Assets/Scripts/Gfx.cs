@@ -23,13 +23,19 @@ namespace HammerForge
                     font = Resources.Load<Font>("Fonts/Galmuri11-Bold");
                     if (font == null) font = Resources.Load<Font>("Fonts/BlackHanSans-Regular");
                     // 프로젝트에 넣은 폰트 데이터 그대로 사용 (fontNames를 다른 이름으로 바꾸면 OS 폰트로 바뀌어버림)
-                    if (font != null) { font.fontNames = new[] { "Galmuri11" }; return font; }
+                    if (font != null) { font.fontNames = new[] { "Galmuri11" }; PointFilter(font); Font.textureRebuilt += f => { if (f == font) PointFilter(f); }; return font; }
                     try { font = Font.CreateDynamicFontFromOSFont(new[] { "Apple SD Gothic Neo", "AppleSDGothicNeo-Bold", "Malgun Gothic", "Noto Sans CJK KR", "Arial" }, 32); }
                     catch (Exception) { }
                     if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 }
                 return font;
             }
+        }
+
+        /// 도트 폰트 글자 텍스처를 흐리지 않게 (글자 도트가 칸마다 같은 크기로 보이게)
+        static void PointFilter(Font f)
+        {
+            if (f != null && f.material != null && f.material.mainTexture != null) f.material.mainTexture.filterMode = FilterMode.Point;
         }
 
         public static Sprite Square
