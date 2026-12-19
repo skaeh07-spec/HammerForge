@@ -36,7 +36,7 @@ namespace HammerForge.EditorTools
                 PlayerSettings.iOS.microphoneUsageDescription = "";
                 // TestFlight용: 앱 이름 · 버전 · 빌드 번호(올릴 때마다 +1) · 아이콘
                 PlayerSettings.productName = "망치 대장간";
-                PlayerSettings.bundleVersion = "0.1.0";
+                PlayerSettings.bundleVersion = "1.0.1";
                 int bn; int.TryParse(PlayerSettings.iOS.buildNumber, out bn);
                 PlayerSettings.iOS.buildNumber = (bn + 1).ToString();
                 var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Icon/AppIcon.png");
