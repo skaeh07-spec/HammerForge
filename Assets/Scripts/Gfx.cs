@@ -302,10 +302,18 @@ namespace HammerForge
         public static Image Panel(string name, Transform parent, Color fill, Color? border = null, string sprite = "frame")
         {
             if (!border.HasValue) return Frame(name, parent, fill, sprite);
-            var outer = Frame(name, parent, border.Value, "frame_flat");
+            var outer = Frame(name, parent, border.Value, "frame_ring");   // 모서리가 둥근 테두리 (안쪽 버튼 모서리로 색이 삐져나와 점처럼 보이던 것 없앰)
             var inner = Frame("Fill", outer.transform, fill, sprite);
             Stretch(inner.rectTransform); inner.rectTransform.offsetMin = new Vector2(3, 3); inner.rectTransform.offsetMax = new Vector2(-3, -3);
             return outer;
+        }
+
+        /// 선택 표시: 버튼 위 가운데에 금색 ▼ (테두리 대신)
+        public static Image SelMark(Transform parent)
+        {
+            var m = PixImg("Sel", parent, "mark_down", 2);
+            var r = m.rectTransform; r.anchorMin = r.anchorMax = new Vector2(0.5f, 1); r.pivot = new Vector2(0.5f, 0); r.anchoredPosition = new Vector2(0, -4);
+            return m;
         }
 
         public static Button Btn(string name, Transform parent, string label, int size, Color bg, Color fg, Action onClick, Color? border = null)

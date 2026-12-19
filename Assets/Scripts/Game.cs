@@ -16,7 +16,7 @@ namespace HammerForge
         }
 
         static readonly Color BG = DB.Hex("#160f1b"), PANEL = DB.Hex("#3a2a40"), INK = DB.Hex("#fff3e4"), SUB = DB.Hex("#b9a7b6"),
-            FIRE = DB.Hex("#ff8a3d"), GOLD = DB.Hex("#ffcf4a"), RED = DB.Hex("#ff6a6a"), DARK = DB.Hex("#2a1d2e"), INKK = DB.Hex("#0d070b");
+            FIRE = DB.Hex("#ff8a3d"), GOLD = DB.Hex("#ffcf4a"), SELBG = DB.Hex("#6a4a26"), RED = DB.Hex("#ff6a6a"), DARK = DB.Hex("#2a1d2e"), INKK = DB.Hex("#0d070b");
 
         class BossDef { public string n, sprite, hint; public float scale; }
         static readonly BossDef[] Bosses =
@@ -665,7 +665,7 @@ namespace HammerForge
             cardSub = T("Sub", cr, "", 11, SUB, 302, 46, 110, 18, TextAnchor.MiddleLeft);
             var go = Gfx.Btn("Go", bottomGrp, "출정!", 28, FIRE, DB.Hex("#2b1307"), StartRun); Gfx.At((RectTransform)go.transform, 200, 584, 364, 66);
             MenuButton("Armory", "w_old", "무기고", 76, () => ShowSub("armory"), PANEL, null);
-            var gb = MenuButton("Gacha", "chest", "뽑기", 200, () => ShowSub("gacha"), DB.Hex("#3a2814"), GOLD);
+            var gb = MenuButton("Gacha", "chest", "뽑기", 200, () => ShowSub("gacha"), SELBG, null); Gfx.SelMark(gb);
             MenuButton("Forge", "w_maul", "대장간", 324, () => ShowSub("forge"), PANEL, null);
             badge = Gfx.Frame("Badge", gb, DB.Hex("#e8425a"), "frame_flat", 1); Gfx.At(badge.rectTransform, 108, 4, 26, 26);
             badgeTxt = Gfx.Txt("N", badge.transform, "", 12, Color.white); Gfx.Stretch(badgeTxt.rectTransform);
@@ -975,7 +975,8 @@ namespace HammerForge
             for (int c = 0; c < 4; c++)
             {
                 int cc = c; bool on = armCls == c;
-                var tb = Gfx.Btn("Tab" + c, tabs, "", 12, on ? Color.Lerp(PANEL, DB.ClsCol[c], 0.25f) : DB.Hex("#211419"), INK, () => { armCls = cc; armPick = save.Sel(cc); RenderSub("armory"); }, on ? DB.ClsCol[c] : (Color?)null);
+                var tb = Gfx.Btn("Tab" + c, tabs, "", 12, on ? Color.Lerp(PANEL, DB.ClsCol[c], 0.45f) : DB.Hex("#211419"), INK, () => { armCls = cc; armPick = save.Sel(cc); RenderSub("armory"); });
+                if (on) Gfx.SelMark(tb.transform);
                 var face = Gfx.PixImg("Face", tb.transform, "head_" + DB.ClsSprite[c], 3); Place(face.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -5), face.rectTransform.sizeDelta);
                 if (!on) face.color = new Color(1, 1, 1, 0.55f);
                 var nt = Gfx.Txt("N", tb.transform, DB.ClsN[c], 13, on ? DB.ClsCol[c] : SUB); Place(nt.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 6), new Vector2(80, 20));
@@ -1043,8 +1044,9 @@ namespace HammerForge
             foreach (var x in list)
             {
                 bool own = save.Owns(x.id), pick = x.id == armPick, eq = x.id == save.Sel(armCls); var xr = DB.Rar[x.r]; string id = x.id;
-                var bt = Gfx.Btn("W_" + x.id, grid, "", 12, own ? Color.Lerp(DB.Hex("#1a1016"), xr.col, 0.16f) : DB.Hex("#1a1016"), INK, () => { armPick = id; RenderSub("armory"); },
-                    pick ? Color.white : own ? xr.col : DB.Hex("#3a2a32"));
+                var bt = Gfx.Btn("W_" + x.id, grid, "", 12, own ? Color.Lerp(DB.Hex("#1a1016"), xr.col, pick ? 0.4f : 0.16f) : pick ? DB.Hex("#3a2a32") : DB.Hex("#1a1016"), INK, () => { armPick = id; RenderSub("armory"); },
+                    own ? xr.col : DB.Hex("#3a2a32"));
+                if (pick) Gfx.SelMark(bt.transform);
                 var ic = FitIcon(bt.transform, "w_" + x.id, cell * 0.66f); if (!own) ic.color = new Color(0.2f, 0.12f, 0.17f, 1);
                 if (eq) { var e = Gfx.Txt("E", bt.transform, "E", 11, DB.ClsCol[armCls]); Gfx.PixShadow(e, 1); Place(e.rectTransform, new Vector2(0, 1), new Vector2(6, -2), new Vector2(16, 16)); }
                 if (own && save.Lv(x.id) > 0) { var lt = Gfx.Txt("L", bt.transform, "+" + save.Lv(x.id), 10, INK); Gfx.PixShadow(lt, 1); Place(lt.rectTransform, new Vector2(1, 1), new Vector2(-4, -2), new Vector2(30, 14)); }
@@ -1079,7 +1081,8 @@ namespace HammerForge
             for (int tb = 0; tb < 2; tb++)
             {
                 int t2 = tb; bool on = gachaTab == tb;
-                Gfx.Btn("Tab" + tb, tabs, tb == 0 ? "전사 무기" : "동료 무기", 15, on ? DB.Hex("#3a2814") : DB.Hex("#211419"), on ? INK : SUB, () => { gachaTab = t2; RenderSub("gacha"); }, on ? GOLD : (Color?)null);
+                var gtb = Gfx.Btn("Tab" + tb, tabs, tb == 0 ? "전사 무기" : "동료 무기", 15, on ? SELBG : DB.Hex("#211419"), on ? INK : SUB, () => { gachaTab = t2; RenderSub("gacha"); });
+                if (on) Gfx.SelMark(gtb.transform);
             }
             var sub = Gfx.Txt("TabSub", C, gachaTab == 0 ? "검 · 도끼 · 망치 · 방패" : "활 · 지팡이 · 깃발", 12, SUB); Gfx.LE(sub, 22);
             var chestRow = Gfx.Rect("ChestRow", C); Gfx.LE(chestRow, 170);
