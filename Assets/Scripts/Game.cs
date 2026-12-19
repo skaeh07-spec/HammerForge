@@ -295,6 +295,7 @@ namespace HammerForge
             fxLayer = Gfx.Rect("FX", stage); Gfx.Stretch(fxLayer); SubCanvas(fxLayer);
             tipBox = Gfx.Panel("Tip", stage, DB.Hex("#2b1d22"), GOLD);
             tipTxt = Gfx.Txt("T", tipBox.transform, "", 15, INK); Gfx.Stretch(tipTxt.rectTransform);
+            tipTxt.rectTransform.offsetMin = new Vector2(TipPadX, TipPadY); tipTxt.rectTransform.offsetMax = new Vector2(-TipPadX, -TipPadY);
             tipTxt.horizontalOverflow = HorizontalWrapMode.Wrap; tipTxt.lineSpacing = 1.3f;
             tipBox.gameObject.SetActive(false);
 
@@ -320,10 +321,16 @@ namespace HammerForge
 
         // ---------- 튜토리얼 말풍선 ----------
         Image tipBox; Text tipTxt; bool tipPause;
+        const float TipPadX = 12, TipPadY = 8;
         bool Tutorial => !save.tutForge;
         void Tip(string text, float y, float h = 64)
         {
-            tipTxt.text = text; Gfx.At(tipBox.rectTransform, 200, y, 348, h);
+            const float w = 348;
+            tipTxt.text = text;
+            // 글이 길면 칸을 키워서 밖으로 안 튀어나오게
+            var gs = tipTxt.GetGenerationSettings(new Vector2(w - TipPadX * 2, 0));
+            float need = tipTxt.cachedTextGeneratorForLayout.GetPreferredHeight(text, gs) / tipTxt.pixelsPerUnit + TipPadY * 2 + 4;
+            Gfx.At(tipBox.rectTransform, 200, y, w, Mathf.Ceil(Mathf.Max(h, need)));
             tipBox.gameObject.SetActive(true); tipBox.transform.SetAsLastSibling();
         }
         void HideTip() { tipBox.gameObject.SetActive(false); tipPause = false; }
@@ -1438,7 +1445,7 @@ namespace HammerForge
             enhTxt.text = "총 강화 +" + (add + bonusSum);
             Sfx.Play(g >= 3 ? "grade_high" : "grade_low", 0.8f, 0);
             enhSub.text = (bonusSum > 0 ? "! 보너스 +" + bonusSum + "  " : "") + (comboX ? "연타 장인 ×2" : forgeBoss ? "보스 보너스 ×1.5" : "") + (run.waveAtk > 0 ? "\n달군 쇠: 공격력 +" + Mathf.RoundToInt(run.waveAtk * 100) + "%" : "");
-            if (Tutorial && run.wave == 1) Tip("잘 칠수록 강화가 많이 붙고\n맞춘 칸 동료한테 나눠져 (C < B < A < S < SS)", 590); else HideTip();
+            if (Tutorial && run.wave == 1) Tip("잘 칠수록 강화가 많이 붙고\n맞춘 칸 동료한테 나눠져\nC < B < A < S < SS", 590); else HideTip();
         }
 
         // =====================================================================
