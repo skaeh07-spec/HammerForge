@@ -663,7 +663,10 @@ namespace HammerForge
             }
             cardName = T("Name", cr, "", 16, INK, 302, 24, 110, 22, TextAnchor.MiddleLeft, true);
             cardSub = T("Sub", cr, "", 11, SUB, 302, 46, 110, 18, TextAnchor.MiddleLeft);
-            var go = Gfx.Btn("Go", bottomGrp, "출정!", 28, FIRE, DB.Hex("#2b1307"), StartRun); Gfx.At((RectTransform)go.transform, 200, 584, 364, 66);
+            var go = Gfx.Btn("Go", bottomGrp, "", 28, FIRE, DB.Hex("#2b1307"), StartRun); Gfx.At((RectTransform)go.transform, 200, 584, 364, 66);
+            // "출정!"은 폰트 대신 직접 그린 도트 글자 (획 굵기를 글자마다 똑같이 2칸으로)
+            var goTxt = Gfx.PixImg("GoText", go.transform, "txt_go", 2); var gtr = goTxt.rectTransform;
+            gtr.anchorMin = gtr.anchorMax = gtr.pivot = new Vector2(0.5f, 0.5f); gtr.anchoredPosition = new Vector2(0, 1);
             MenuButton("Armory", "w_old", "무기고", 76, () => ShowSub("armory"), PANEL, null);
             var gb = MenuButton("Gacha", "chest", "뽑기", 200, () => ShowSub("gacha"), SELBG, null); Gfx.SelMark(gb);
             MenuButton("Forge", "w_maul", "대장간", 324, () => ShowSub("forge"), PANEL, null);
