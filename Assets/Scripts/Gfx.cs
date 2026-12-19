@@ -20,6 +20,9 @@ namespace HammerForge
                 if (font == null)
                 {
                     // 게임 폰트: Black Han Sans (OFL). 없는 글자(★ → 등)는 OS 폰트로 대체
+                    // 일본어·중국어는 Galmuri에 없는 글자가 있어서 Fusion Pixel (OFL, 같은 12px 격자) 사용
+                    string cjk = L.Cur == L.Lang.Ja ? "ja" : L.Cur == L.Lang.ZhHant ? "zh_hant" : L.Cur == L.Lang.ZhHans ? "zh_hans" : null;
+                    if (cjk != null) { font = Resources.Load<Font>("Fonts/FusionPixel-" + cjk); if (font != null) { PointFilter(font); Font.textureRebuilt += f => { if (f == font) PointFilter(f); }; return font; } }
                     font = Resources.Load<Font>("Fonts/Galmuri11-Bold");
                     if (font == null) font = Resources.Load<Font>("Fonts/BlackHanSans-Regular");
                     // 프로젝트에 넣은 폰트 데이터 그대로 사용 (fontNames를 다른 이름으로 바꾸면 OS 폰트로 바뀌어버림)
@@ -33,6 +36,8 @@ namespace HammerForge
         }
 
         /// 도트 폰트 글자 텍스처를 흐리지 않게 (글자 도트가 칸마다 같은 크기로 보이게)
+        public static void ResetFont() { font = null; }
+
         static void PointFilter(Font f)
         {
             if (f != null && f.material != null && f.material.mainTexture != null) f.material.mainTexture.filterMode = FilterMode.Point;
@@ -293,7 +298,7 @@ namespace HammerForge
             size = Snap(size);
             var r = Rect(name, parent);
             var t = r.gameObject.AddComponent<Text>();
-            t.font = Font; t.text = s; t.fontSize = size; t.color = c; t.alignment = a; t.raycastTarget = false;
+            t.font = Font; t.text = L.T(s); t.fontSize = size; t.color = c; t.alignment = a; t.raycastTarget = false;
             t.supportRichText = true; t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
             return t;
         }

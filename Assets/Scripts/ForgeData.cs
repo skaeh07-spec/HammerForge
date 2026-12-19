@@ -46,6 +46,7 @@ namespace HammerForge
         public void SetSel(int c, string id) { if (c == 1) selBow = id; else if (c == 2) selStaff = id; else if (c == 3) selFlag = id; else sel = id; }
         public bool sound = true, haptic = true, music = true;
         public bool tutForge, tutBoss;
+        public string lang = "";   // "" = 폰 언어 따라감
         public List<string> ownIds = new List<string> { "old" };
         public List<int> ownStars = new List<int> { 0 };
         public List<int> ownLv = new List<int>();   // 무기 강화 +N (골드로 올림), ownIds와 같은 순서
@@ -201,9 +202,9 @@ namespace HammerForge
         public static string TypeInfo(string type)
         {
             var t = Types[type];
-            if (type == "지팡이") return "지팡이 · " + t.spd.ToString("0.0#") + "초마다 회복";
-            if (type == "깃발") return "깃발 · " + t.spd.ToString("0.#") + "초마다 보호막";
-            return type + " " + t.spd.ToString("0.0#") + "초" + (t.cleave > 0 ? " · 휩쓸기 " + Mathf.RoundToInt(t.cleave * 100) + "%" : "");
+            if (type == "지팡이") return L.F("지팡이 · {0}초마다 회복", t.spd.ToString("0.0#"));
+            if (type == "깃발") return L.F("깃발 · {0}초마다 보호막", t.spd.ToString("0.#"));
+            return L.T(type) + " " + L.F("{0}초", t.spd.ToString("0.0#")) + (t.cleave > 0 ? L.F(" · 휩쓸기 {0}%", Mathf.RoundToInt(t.cleave * 100)) : "");
         }
         public static float HeroMax(SaveData s) => 100f * (1 + 0.25f * s.armor);
 
@@ -228,7 +229,7 @@ namespace HammerForge
             int cur = s.Stars(pick.id);
             if (cur < 0) { s.SetStars(pick.id, 0); res = "NEW"; }
             else if (cur < 5) { s.SetStars(pick.id, cur + 1); res = "★" + (cur + 1); }
-            else { int g = 20 * (r + 1); s.gold += g; res = "+" + g + "골드"; }
+            else { int g = 20 * (r + 1); s.gold += g; res = L.F("+{0}골드", g); }
             return new PullResult { w = pick, res = res };
         }
     }
