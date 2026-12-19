@@ -111,7 +111,7 @@
 깃발 · {0}초마다 보호막	Banner · shields every {0}s	旗 · {0}秒ごとにシールド	旗幟 · 每{0}秒護盾	旗帜 · 每{0}秒护盾
 {0}초	{0}s	{0}秒	{0}秒	{0}秒
  · 휩쓸기 {0}%	 · Sweep {0}%	 · なぎ払い {0}%	 · 橫掃 {0}%	 · 横扫 {0}%
-+{0}골드	+{0} gold	+{0}ゴールド	+{0}金幣	+{0}金币
++{0}골드	+{0} gold	+{0}G	+{0}金幣	+{0}金币
 슬라임 왕	Slime King	スライムキング	史萊姆王	史莱姆王
 맞으면 분열 · 작은 슬라임이 앞을 막음	Splits when hit · minis block the way	攻撃で分裂 · 小さいスライムが前をふさぐ	受擊分裂 · 小史萊姆擋在前方	受击分裂 · 小史莱姆挡在前方
 바위 골렘	Rock Golem	岩のゴーレム	岩石魔像	岩石魔像
@@ -197,7 +197,7 @@ Game Center에 로그인해야 순위를 볼 수 있어요.\n설정 앱 → Game
 {0}번 안에 전설 이상이 한 번은 꼭 나와 (전사·동료 같이 셈)\n\n같은 무기가 또 나오면 별 +1\n별 하나당 공격력 +25%\n별 5개가 되면 골드로 바꿔줌\n\n뽑기권은 보스를 잡으면 1장씩	Legendary or better guaranteed within {0} pulls\n(Warrior and Ally pulls count together)\n\nDuplicate weapon: +1 star\nEach star: ATK +25%\nAt 5 stars, duplicates turn into gold\n\nGet 1 ticket per boss	{0}回以内に伝説以上が必ず1回出る\n(戦士·仲間 合算)\n\n同じ武器が出たら ★+1\n★1つにつき攻撃力 +25%\n★5つになるとゴールドに変換\n\nチケットはボスを倒すと1枚	{0}次內必定出現傳說以上\n(戰士·夥伴 合併計算)\n\n抽到相同武器 ★+1\n每顆★攻擊力 +25%\n★滿5顆後轉換為金幣\n\n每擊敗首領獲得1張抽取券	{0}次内必定出现传说以上\n(战士·伙伴 合并计算)\n\n抽到相同武器 ★+1\n每颗★攻击力 +25%\n★满5颗后转换为金币\n\n每击败首领获得1张抽取券
 뽑기 확률	Gacha Odds	ガチャ確率	抽取機率	抽取几率
 오늘 광고 뽑기권 끝	No more ad tickets today	今日の広告チケットは終了	今日廣告抽取券已用完	今日广告抽取券已用完
-▶ 광고 보고 뽑기권 +1 <color=#ffcf4a>{0}/3</color>	▶ Watch ad: ticket +1 <color=#ffcf4a>{0}/3</color>	▶ 広告でチケット +1 <color=#ffcf4a>{0}/3</color>	▶ 看廣告 抽取券 +1 <color=#ffcf4a>{0}/3</color>	▶ 看广告 抽取券 +1 <color=#ffcf4a>{0}/3</color>
+▶ 광고 보고 뽑기권 +1 <color=#ffcf4a>{0}/3</color>	▶ Ad: ticket +1 <color=#ffcf4a>{0}/3</color>	▶ 広告でチケット +1 <color=#ffcf4a>{0}/3</color>	▶ 看廣告 抽取券 +1 <color=#ffcf4a>{0}/3</color>	▶ 看广告 抽取券 +1 <color=#ffcf4a>{0}/3</color>
 광고 준비 중…	Loading ad…	広告を準備中…	廣告準備中…	广告准备中…
 골드로 대장간을 키우면 매 판이 쉬워져	Upgrade the forge with gold for easier runs	ゴールドで鍛冶場を育てると毎回楽になる	用金幣升級鍛造坊，每局都更輕鬆	用金币升级锻造坊，每局都更轻松
 최대 레벨!	Max level!	最大レベル!	已達最高等級!	已达最高等级!
@@ -209,7 +209,7 @@ Game Center에 로그인해야 순위를 볼 수 있어요.\n설정 앱 → Game
 언어	Language	言語	語言	语言
 <color=#7fd18b>켬</color>	<color=#7fd18b>ON</color>	<color=#7fd18b>ON</color>	<color=#7fd18b>開</color>	<color=#7fd18b>开</color>
 <color=#ff6a6a>끔</color>	<color=#ff6a6a>OFF</color>	<color=#ff6a6a>OFF</color>	<color=#ff6a6a>關</color>	<color=#ff6a6a>关</color>
-보스 출현!	Boss incoming!	ボス出現!	首領出現!	首领出现!
+보스 출현!	Boss fight!	ボス出現!	首領出現!	首领出现!
 색깔 칸에 맞춰서 탭!\n맞춘 칸 동료의 무기가 강화돼	Tap on a colored zone!\nThat ally's weapon gets stronger	色のゾーンに合わせてタップ!\n当てた色の仲間の武器が強化される	對準彩色區塊點擊!\n擊中區塊的夥伴武器會被強化	对准彩色区块点击!\n击中区块的伙伴武器会被强化
 다음 상대: {0} · {1}	Next: {0} · {1}	次の相手: {0} · {1}	下個對手: {0} · {1}	下个对手: {0} · {1}
 다음 상대: 	Next: 	次の相手: 	下個對手: 	下个对手: 
@@ -217,7 +217,7 @@ Game Center에 로그인해야 순위를 볼 수 있어요.\n설정 앱 → Game
 퍼펙트!	Perfect!	パーフェクト!	完美!	完美!
 쾅!	Clang!	カーン!	鏘!	锵!
 치익…	Fssh…	ジュッ…	嘶…	嘶…
-좋아! 다섯 번 쳐서 무기를 강화해\n! 칸을 퍼펙트로 치면 한 칸 더!	Nice! Strike 5 times to upgrade weapons\nA Perfect on the ! zone adds one more!	いいね! 5回叩いて武器を強化\n! マスをパーフェクトで叩くともう1マス!	很好! 敲5次來強化武器\n完美擊中 ! 區塊可再多一格!	很好! 敲5次来强化武器\n完美击中 ! 区块可再多一格!
+좋아! 다섯 번 쳐서 무기를 강화해\n! 칸을 퍼펙트로 치면 한 칸 더!	Nice! 5 strikes upgrade weapons\nPerfect on a ! zone = 1 more!	いいね! 5回叩いて武器を強化\n! マスをパーフェクトで叩くともう1マス!	很好! 敲5次來強化武器\n完美擊中 ! 區塊可再多一格!	很好! 敲5次来强化武器\n完美击中 ! 区块可再多一格!
 아깝다! 색깔 칸에 맞춰서 다시	So close! Aim for a colored zone	惜しい! 色のゾーンに合わせてもう一度	可惜! 再對準彩色區塊	可惜! 再对准彩色区块
 총 강화 +{0}	Total +{0}	合計強化 +{0}	總強化 +{0}	总强化 +{0}
 ! 보너스 +{0}  	! Bonus +{0}  	! ボーナス +{0}  	! 加成 +{0}  	! 加成 +{0}  
@@ -252,7 +252,7 @@ Game Center에 로그인해야 순위를 볼 수 있어요.\n설정 앱 → Game
 회복!	Healed!	回復!	恢復!	恢复!
 막기! {0}	Block! {0}	ガード! {0}	格擋! {0}	格挡! {0}
 웨이브 {0} · 지금 그만두면 골드 {1}	Wave {0} · Quit now for {1} gold	ウェーブ {0} · 今やめるとゴールド {1}	第 {0} 波 · 現在放棄可得 {1} 金幣	第 {0} 波 · 现在放弃可得 {1} 金币
-▶ 광고 보고 부활\n<size=12><color=#ffcf4a>체력 절반으로 이어서 싸움</color></size>	▶ Watch ad to revive\n<size=12><color=#ffcf4a>Keep fighting at half HP</color></size>	▶ 広告を見て復活\n<size=12><color=#ffcf4a>HP半分で続きから</color></size>	▶ 看廣告復活\n<size=12><color=#ffcf4a>以一半生命繼續戰鬥</color></size>	▶ 看广告复活\n<size=12><color=#ffcf4a>以一半生命继续战斗</color></size>
+▶ 광고 보고 부활\n<size=12><color=#ffcf4a>체력 절반으로 이어서 싸움</color></size>	▶ Revive with ad\n<size=12><color=#ffcf4a>Keep fighting at half HP</color></size>	▶ 広告を見て復活\n<size=12><color=#ffcf4a>HP半分で続きから</color></size>	▶ 看廣告復活\n<size=12><color=#ffcf4a>以一半生命繼續戰鬥</color></size>	▶ 看广告复活\n<size=12><color=#ffcf4a>以一半生命继续战斗</color></size>
 포기하기	Give up	あきらめる	放棄	放弃
 부활!	Revived!	復活!	復活!	复活!
 ▶ 광고 보고 골드 2배  <color=#ffcf4a>+{0}</color>	▶ Watch ad: 2× gold  <color=#ffcf4a>+{0}</color>	▶ 広告でゴールド2倍  <color=#ffcf4a>+{0}</color>	▶ 看廣告金幣2倍  <color=#ffcf4a>+{0}</color>	▶ 看广告金币2倍  <color=#ffcf4a>+{0}</color>
