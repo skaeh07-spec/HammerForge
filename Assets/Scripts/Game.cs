@@ -25,7 +25,7 @@ namespace HammerForge
             new BossDef { n = "바위 골렘", sprite = "boss_golem", scale = 8, hint = "단단함 · 막기로 갑옷을 깨" },
             new BossDef { n = "불꽃 도깨비", sprite = "boss_dokkaebi", scale = 8, hint = "파티 화상 · 힐러가 중요" },
             new BossDef { n = "그림자 기사", sprite = "boss_knight", scale = 8, hint = "뒷줄 기습 · 강타가 힐러를 노림" },
-            new BossDef { n = "용", sprite = "boss_dragon", scale = 8, hint = "불 브레스 · 서포터 보호막으로 버텨" }
+            new BossDef { n = "용", sprite = "boss_dragon", scale = 7, hint = "불 브레스 · 서포터 보호막으로 버텨" }
         };
         static bool IsBossWave(int n) => n % 5 == 0;
 
@@ -92,11 +92,12 @@ namespace HammerForge
             float cap = HeroMax() * 0.6f;
             float toHp = Mathf.Min(amt, HeroMax() - run.hp); run.hp += toHp;
             float over = (amt - toHp) * (SetN("숲") >= 3 ? 1f : 0.6f); if (over > 0) run.shield = Mathf.Min(cap, run.shield + over);
-            FloatText(30, 420, toHp > 0.5f ? "+" + Mathf.RoundToInt(toHp) : L.F("보호막 +{0}", Mathf.RoundToInt(over)), toHp > 0.5f ? DB.Hex("#7fd18b") : DB.Hex("#9fd4ff"), 16);
+            if (toHp > 0.5f) HitText("heal", 0, 30, 432, toHp, v => "+" + Mathf.RoundToInt(v), DB.Hex("#7fd18b"), 16);
+            else if (over > 0.5f && !Busy(30)) HitText("over", 0, 40, 432, over, v => L.F("보호막 +{0}", Mathf.RoundToInt(v)), DB.Hex("#9fd4ff"), 12);
         }
         float Haste() => (1 + 0.1f * P("swift") + run.ws[3].haste) * (run.hp < HeroMax() / 2 ? 1 + 0.25f * P("berserk") : 1) * (SetN("폭풍") >= 3 ? 1.2f : 1);
         readonly float[] zc = new float[4]; readonly List<int> markCls = new List<int>();
-        float arcCd, healCd, flagCd, arcT, healT, flagT, cheerT, cheerAmt, healStun; int ftIdx;
+        float arcCd, healCd, flagCd, arcT, healT, flagT, cheerT, cheerAmt, healStun; int monOrder;
         readonly float[] mateHurt = new float[4]; readonly bool[] need = new bool[4];
         int bonusC = -1, bonusUsed;
         readonly int[] bonusGain = new int[4], pendShown = new int[4]; readonly float[] pendPop = new float[4]; readonly Text[] pendTxt = new Text[4];   // "!" 칸: 퍼펙트로 치면 기회 한 번 더 (한 단조에 최대 3번)
@@ -104,7 +105,7 @@ namespace HammerForge
         static bool HitsHealer(BossDef b) => System.Array.IndexOf(Bosses, b) >= 2;
         int fi; bool forgeBoss; readonly List<int> marks = new List<int>();
         float cur, dirc = 1, zoneW, hammerT, barW, barH, heat, doneT, msgT; string msg = "";
-        class Mon { public float hp, max, dmg, x, size, hit, burn, burnDps, hue, slamT, windup, stun, bcd, swoop, swoopX, atkT, specT, armorT, breathT; public int split; public int vis, kind; public BossDef boss; }
+        class Mon { public float hp, max, dmg, x, size, hit, burn, burnDps, hue, slamT, windup, stun, bcd, swoop, swoopX, atkT, specT, armorT, breathT; public int split; public int vis, kind, row; public float vx, vy; public BossDef boss; }   // x = 싸움 계산용 자리, vx·vy = 화면에 보이는 자리(두 줄)
         readonly List<Mon> mons = new List<Mon>();
         float heroCd, monCd, lunge, hurt, endT; bool won, fightBoss;
         float shake, freeze, flash, time, revealT;
@@ -124,7 +125,7 @@ namespace HammerForge
         readonly List<MonVis> monVis = new List<MonVis>();
         RectTransform gachaGrid; Text resTitle, resBody; Button resAd; int resGold;
 
-        class Fx { public RectTransform rt; public Image img; public Text txt; public float x, y, vx, vy, life, size; public bool smoke, gravity; }
+        class Fx { public RectTransform rt; public Image img; public Text txt; public float x, y, vx, vy, life, size, sum, age; public bool smoke, gravity; public object key; public int slot; }
         // 도트 이펙트 (베기, 화살, 고리, 연기, 별) — 흰 그림에 색을 입혀서 씀
         class VfxItem { public Image img; public RectTransform rt; public float x, y, vx, vy, life, max, s0, s1, rot, spin, w, h; public Color col; }
         readonly List<VfxItem> vfxs = new List<VfxItem>(); readonly Stack<VfxItem> vfxPool = new Stack<VfxItem>();
@@ -198,15 +199,15 @@ namespace HammerForge
         }
 
         // ---------- 일시정지 ----------
-        GameObject pauseScr; bool paused; Text pausePerks;
+        GameObject pauseScr; bool paused; Text pausePerks; RectTransform pausePanel, pauseBox;
         void BuildPause()
         {
-            pauseScr = Gfx.Img("Pause", canvasRT, new Color(0, 0, 0, 0.7f)).gameObject;
+            pauseScr = Gfx.Img("Pause", canvasRT, new Color(0, 0, 0, 0.82f)).gameObject;
             Gfx.Stretch((RectTransform)pauseScr.transform); pauseScr.GetComponent<Image>().raycastTarget = true;
             var p = Gfx.Panel("Panel", pauseScr.transform, PANEL); var pr = p.rectTransform;
             pr.anchorMin = pr.anchorMax = new Vector2(0.5f, 0.5f); pr.sizeDelta = new Vector2(300, 300); pr.anchoredPosition = Vector2.zero;
-            pausePerks = T("Perks", pauseScr.transform, "", 13, INK, 0, 0, 340, 60); pausePerks.horizontalOverflow = HorizontalWrapMode.Wrap;
-            var ppr = pausePerks.rectTransform; ppr.anchorMin = ppr.anchorMax = new Vector2(0.5f, 0.5f); ppr.anchoredPosition = new Vector2(0, 190);
+            pausePanel = pr; pauseBox = Gfx.Frame("PerkBox", pr, DARK, "frame_flat").rectTransform;
+            pausePerks = T("Perks", pr, "", 12, INK, 0, 0, 10, 10); pausePerks.horizontalOverflow = HorizontalWrapMode.Wrap; pausePerks.lineSpacing = 1.25f;
             T("Title", pr, "일시정지", 24, FIRE, 150, 42, 300, 40, TextAnchor.MiddleCenter, true);
             var c = Gfx.Btn("Resume", pr, "계속하기", 18, FIRE, DB.Hex("#2b1307"), ClosePause); Gfx.At((RectTransform)c.transform, 150, 108, 240, 56);
             var st = Gfx.Btn("Settings", pr, "설정", 16, DB.Hex("#3a2814"), INK, OpenSettings); Gfx.At((RectTransform)st.transform, 150, 176, 240, 50);
@@ -220,6 +221,10 @@ namespace HammerForge
             var sb = new System.Text.StringBuilder();
             if (run != null) foreach (var kv in run.perks) { var pd = Perks.Get(kv.Key); if (pd != null) sb.Append("<color=" + Gfx.Col(pd.col) + ">" + pd.n + (kv.Value > 1 ? " " + kv.Value : "") + "</color>  "); }
             pausePerks.text = (sb.Length > 0 ? sb.ToString() : L.T("<color=#c9b3a8>아직 강화 없음</color>")) + (run != null ? "\n" + SetSummary(c => run.ws[c]) : "");
+            // 글 길이에 맞춰 창 아래쪽을 늘림 (뒤 글자랑 안 겹치게 창 안에)
+            float ph = Mathf.Ceil(Gfx.PrefH(pausePerks, pausePerks.text, 244)) + 4;
+            Gfx.At(pausePerks.rectTransform, 150, 296 + ph / 2, 244, ph); Gfx.At(pauseBox, 150, 296 + ph / 2, 268, ph + 20);
+            pausePanel.sizeDelta = new Vector2(300, 296 + ph + 26);
         }
         void ClosePause() { paused = false; pauseScr.SetActive(false); }
 
@@ -284,13 +289,20 @@ namespace HammerForge
             stage.anchorMin = stage.anchorMax = new Vector2(0.5f, 0.5f); stage.sizeDelta = new Vector2(400, 760);
 
             // 배경: 벽돌 벽, 바닥, 화로, 불빛
-            var wall = Gfx.Tiled("Wall", stage, "tile_wall", 4); Gfx.At(wall.rectTransform, 200, 350, 440, 360);
-            var floor = Gfx.Tiled("Floor", stage, "tile_floor", 4); Gfx.At(floor.rectTransform, 200, 645, 440, 250);
-            Gfx.At(Gfx.Img("FloorEdge", stage, DB.Hex("#5a3824")).rectTransform, 200, 522, 440, 4);
-            var furnace = Gfx.PixImg("Furnace", stage, "furnace", 4);
+            var fb = Gfx.Rect("ForgeBg", stage); Gfx.Stretch(fb); forgeBg = fb.gameObject;
+            var wall = Gfx.Tiled("Wall", fb, "tile_wall", 4); Gfx.At(wall.rectTransform, 200, 350, 440, 360);
+            var floor = Gfx.Tiled("Floor", fb, "tile_floor", 4); Gfx.At(floor.rectTransform, 200, 645, 440, 250);
+            Gfx.At(Gfx.Img("FloorEdge", fb, DB.Hex("#5a3824")).rectTransform, 200, 522, 440, 4);
+            var furnace = Gfx.PixImg("Furnace", fb, "furnace", 4);
             var fs = furnace.rectTransform.sizeDelta; Gfx.At(furnace.rectTransform, 338, 520 - fs.y / 2, fs.x, fs.y);
-            furnaceGlow = Gfx.Img("FurnaceGlow", stage, new Color(1, 0.5f, 0.2f, 0.4f), Gfx.Glow); Gfx.At(furnaceGlow.rectTransform, 338, 480, 220, 180);
-            glow = Gfx.Img("Glow", stage, new Color(1, 0.47f, 0.16f, 0.3f), Gfx.Glow); Gfx.At(glow.rectTransform, 200, 470, 620, 520);
+            furnaceGlow = Gfx.Img("FurnaceGlow", fb, new Color(1, 0.5f, 0.2f, 0.4f), Gfx.Glow); Gfx.At(furnaceGlow.rectTransform, 338, 480, 220, 180);
+            glow = Gfx.Img("Glow", fb, new Color(1, 0.47f, 0.16f, 0.3f), Gfx.Glow); Gfx.At(glow.rectTransform, 200, 470, 620, 520);
+            // 전투 배경: 밤 숲 (땅이 y=484에서 시작, 화면 위쪽 끝까지 밤하늘)
+            var ft = Gfx.Rect("FightBg", stage); Gfx.Stretch(ft); fightBg = ft.gameObject;
+            Gfx.At(Gfx.Img("Sky", ft, DB.Hex("#11162b")).rectTransform, 200, -132, 480, 400);
+            var forest = Gfx.PixImg("Forest", ft, "bg_forest", 4); var fsz = forest.rectTransform.sizeDelta;
+            Gfx.At(forest.rectTransform, 200, 68 + fsz.y / 2, fsz.x, fsz.y);
+            fightBg.SetActive(false);
 
             BuildForge(); BuildReveal(); BuildFight(); BuildHud();
             fxLayer = Gfx.Rect("FX", stage); Gfx.Stretch(fxLayer); SubCanvas(fxLayer);
@@ -320,18 +332,28 @@ namespace HammerForge
             return t;
         }
 
+        // ---------- 대장간 ↔ 전투 장면 바꾸기 ----------
+        GameObject forgeBg, fightBg; readonly GameObject[] chipGO = new GameObject[4];
+        void SetScene(bool fight)
+        {
+            forgeBg.SetActive(!fight); fightBg.SetActive(fight);
+            foreach (var c in chipGO) c.SetActive(!fight);   // 전투 중엔 아래쪽 영웅 카드로 보여줌
+        }
+
         // ---------- 튜토리얼 말풍선 ----------
         Image tipBox; Text tipTxt; bool tipPause;
         const float TipPadX = 12, TipPadY = 8;
         bool Tutorial => !save.tutForge;
-        void Tip(string text, float y, float h = 64)
+        /// fromTop이면 y가 칸의 위쪽 끝 (글이 길어져도 위로 안 자람)
+        void Tip(string text, float y, float h = 64, bool fromTop = false)
         {
             const float w = 348;
             text = L.T(text); tipTxt.text = text;
             // 글이 길면 칸을 키워서 밖으로 안 튀어나오게
             var gs = tipTxt.GetGenerationSettings(new Vector2(w - TipPadX * 2, 0));
             float need = tipTxt.cachedTextGeneratorForLayout.GetPreferredHeight(text, gs) / tipTxt.pixelsPerUnit + TipPadY * 2 + 4;
-            Gfx.At(tipBox.rectTransform, 200, y, w, Mathf.Ceil(Mathf.Max(h, need)));
+            float th = Mathf.Ceil(Mathf.Max(h, need));
+            Gfx.At(tipBox.rectTransform, 200, fromTop ? y + Mathf.Ceil(th / 2) : y, w, th);
             tipBox.gameObject.SetActive(true); tipBox.transform.SetAsLastSibling();
         }
         void HideTip() { tipBox.gameObject.SetActive(false); tipPause = false; }
@@ -339,18 +361,18 @@ namespace HammerForge
         void BuildHud()
         {
             waveTxt = T("Wave", stage, "", 20, INK, 118, 38, 200, 30, TextAnchor.MiddleLeft, true);
-            goldTxt = T("Gold", stage, "", 20, GOLD, 222, 38, 200, 30, TextAnchor.MiddleRight, true);
-            var hudCoin = Gfx.PixImg("Coin", stage, "coin", 3); Gfx.At(hudCoin.rectTransform, 338, 38, 27, 27);
-            var hpBg = Gfx.Frame("HpBg", stage, DARK, "frame_flat"); Gfx.At(hpBg.rectTransform, 200, 66, 364, 18);
+            goldTxt = T("Gold", stage, "", 20, GOLD, 208, 38, 200, 30, TextAnchor.MiddleRight, true);
+            var hudCoin = Gfx.PixImg("Coin", stage, "coin", 3); Gfx.At(hudCoin.rectTransform, 325, 38, 27, 27);
+            var hpBg = Gfx.Frame("HpBg", stage, DARK, "frame_flat"); Gfx.At(hpBg.rectTransform, 200, 70, 364, 26);
             var f = Gfx.Img("HpFill", hpBg.transform, DB.Hex("#e8425a")); hpFill = f.rectTransform;
             hpFill.anchorMin = Vector2.zero; hpFill.anchorMax = Vector2.one; hpFill.offsetMin = new Vector2(3, 3); hpFill.offsetMax = new Vector2(-3, -3);
-            hpTxt = T("HpTxt", stage, "", 12, INK, 128, 88, 220, 18, TextAnchor.MiddleLeft, true); hpTxt.supportRichText = true;
             var sf = Gfx.Img("Shield", hpBg.transform, new Color(0.62f, 0.85f, 1f, 0.75f)); shieldFill = sf.rectTransform;
-            shieldFill.anchorMin = Vector2.zero; shieldFill.anchorMax = new Vector2(0, 1); shieldFill.offsetMin = new Vector2(3, 3); shieldFill.offsetMax = new Vector2(-3, -12);
+            shieldFill.anchorMin = Vector2.zero; shieldFill.anchorMax = new Vector2(0, 1); shieldFill.offsetMin = new Vector2(3, 3); shieldFill.offsetMax = new Vector2(-3, -20);
+            hpTxt = T("HpTxt", stage, "", 16, INK, 200, 72, 356, 22, TextAnchor.MiddleCenter, true); hpTxt.supportRichText = true;
             // 파티 무기 칩 4개
             for (int c = 0; c < 4; c++)
             {
-                var chip = Gfx.Panel("Chip" + c, stage, PANEL, DB.ClsCol[c]); Gfx.At(chip.rectTransform, 62 + c * 92, 134, 86, 36);
+                var chip = Gfx.Panel("Chip" + c, stage, PANEL, DB.ClsCol[c]); Gfx.At(chip.rectTransform, 62 + c * 92, 134, 86, 36); chipGO[c] = chip.gameObject;
                 chipIcons[c] = Gfx.PixImg("I", chip.transform, "w_old", 2); Gfx.At(chipIcons[c].rectTransform, 22, 18, 32, 32);
                 chipTxt[c] = T("T", chip.transform, "", 16, DB.ClsCol[c], 60, 18, 50, 24, TextAnchor.MiddleCenter, true);
                 pendTxt[c] = T("Pend", stage, "", 16, GOLD, 62 + c * 92, 106, 86, 20, TextAnchor.MiddleCenter, true);
@@ -380,8 +402,8 @@ namespace HammerForge
                 needMarks[c] = T("Need" + c, t, "!", 22, GOLD, 0, 0, 30, 26); Gfx.PixShadow(needMarks[c], 2);
             }
             cursorImg = Gfx.Frame("Cursor", t, Color.white, "frame_flat", 1);
-            for (int i = 0; i < 8; i++) { markImgs[i] = Gfx.Frame("Mark" + i, t, DARK, "frame_flat", 1); Gfx.At(markImgs[i].rectTransform, 200 + (i - 2) * 34, 672, 22, 22); }
-            msgTxt = T("Msg", t, "", 50, GOLD, 200, 250, 400, 70); Gfx.PixShadow(msgTxt, 4);
+            for (int i = 0; i < 8; i++) { markImgs[i] = Gfx.Frame("Mark" + i, t, DARK, "frame_flat", 1); Gfx.At(markImgs[i].rectTransform, 200 + (i - 2) * 34, 664, 22, 22); }
+            msgTxt = T("Msg", t, "", 50, GOLD, 200, 212, 400, 70); Gfx.PixShadow(msgTxt, 4);
             hintTxt = T("Hint", t, "", 16, INK, 200, 718, 400, 30, TextAnchor.MiddleCenter, true);
         }
 
@@ -409,27 +431,28 @@ namespace HammerForge
             fightG = Gfx.Rect("Fight", stage).gameObject; Gfx.Stretch((RectTransform)fightG.transform);
             var t = fightG.transform;
             dome = Gfx.Img("Dome", t, new Color(0.6f, 0.85f, 1f, 0), Gfx.Glow); Gfx.At(dome.rectTransform, 74, 478, 210, 150); dome.raycastTarget = false;
-            for (int c = 2; c >= 1; c--) MakeMate(t, c == 2 ? 2 : 1);
-            MakeMate(t, 3);
+            BuildCards(t);
+            for (int c = 1; c < 4; c++) MakeMate(t, c);   // 뒤에 선 순서대로
             heroRT = Gfx.Rect("Hero", t); Gfx.At(heroRT, 124, 520, 1, 1);
             heroImg = Gfx.PixImg("HeroImg", heroRT, "hero", 3);
             heroImg.rectTransform.anchoredPosition = new Vector2(0, heroImg.rectTransform.sizeDelta.y / 2);
             heroWeapon = Gfx.PixImg("Weapon", heroRT, "w_old", 3); heroWeapon.rectTransform.pivot = new Vector2(0.18f, 0.18f);
+            bossImg = Gfx.PixImg("Boss", t, "boss_slime", 8);
+            var monLayer = Gfx.Rect("Mons", t); Gfx.Stretch(monLayer); var barLayer = Gfx.Rect("Bars", t); Gfx.Stretch(barLayer);   // 체력바는 모든 몬스터 위에
             for (int i = 0; i < 12; i++)
             {
                 var v = new MonVis();
-                v.rt = Gfx.Rect("Slime" + i, t); Gfx.At(v.rt, 0, 0, 1, 1);
+                v.rt = Gfx.Rect("Slime" + i, monLayer); Gfx.At(v.rt, 0, 0, 1, 1);
                 v.img = Gfx.PixImg("Body", v.rt, "slime", 4);
-                v.hpBg = Gfx.Img("HpBg", v.rt, INKK).rectTransform; v.hpBg.sizeDelta = new Vector2(46, 8);
+                v.hpBg = Gfx.Img("HpBg", barLayer, INKK).rectTransform; Gfx.At(v.hpBg, 0, 0, 32, 8); v.hpBg.gameObject.SetActive(false);
                 v.hpFill = Gfx.Img("HpFill", v.hpBg, DB.Hex("#7fd18b")).rectTransform;
                 v.hpFill.anchorMin = Vector2.zero; v.hpFill.anchorMax = Vector2.one; v.hpFill.offsetMin = new Vector2(2, 2); v.hpFill.offsetMax = new Vector2(-2, -2);
                 v.rt.gameObject.SetActive(false);
                 monVis.Add(v);
             }
-            // 보스
-            bossImg = Gfx.PixImg("Boss", t, "boss_slime", 8);
-            bossName = T("BossName", t, "", 17, INK, 200, 188, 400, 24, TextAnchor.MiddleCenter, true);
-            var bb = Gfx.Frame("BossHpBg", t, DARK, "frame_flat"); Gfx.At(bb.rectTransform, 200, 212, 330, 20); bossHpBg = bb.rectTransform;
+            // 보스 이름·체력
+            bossName = T("BossName", t, "", 17, INK, 200, 122, 400, 24, TextAnchor.MiddleCenter, true);
+            var bb = Gfx.Frame("BossHpBg", t, DARK, "frame_flat"); Gfx.At(bb.rectTransform, 200, 146, 330, 20); bossHpBg = bb.rectTransform;
             var bf = Gfx.Img("BossHpFill", bb.transform, DB.Hex("#ff4a6a")); bossHpFill = bf.rectTransform;
             bossHpFill.anchorMin = Vector2.zero; bossHpFill.anchorMax = Vector2.one; bossHpFill.offsetMin = new Vector2(3, 3); bossHpFill.offsetMax = new Vector2(-3, -3);
             bangTxt = T("Bang", t, "!", 64, DB.Hex("#ff4a4a"), 0, 0, 80, 80); Gfx.PixShadow(bangTxt, 4);
@@ -442,17 +465,18 @@ namespace HammerForge
         GameObject perkG; RectTransform perkRow; readonly List<Button> perkCards = new List<Button>(); Text perkTitle, perkSub;
         void BuildPerk(RectTransform layer)
         {
-            perkG = Gfx.Img("Perk", layer, new Color(0.05f, 0.02f, 0.04f, 0.88f)).gameObject; Gfx.Stretch((RectTransform)perkG.transform);
-            perkG.GetComponent<Image>().raycastTarget = true; perkG.transform.SetAsFirstSibling();
+            perkG = Gfx.Rect("Perk", layer).gameObject; Gfx.Stretch((RectTransform)perkG.transform);
+            var dim = Gfx.Img("Dim", perkG.transform, new Color(0.05f, 0.02f, 0.04f, 0.88f)); Gfx.At(dim.rectTransform, 200, 380, 1200, 1800);   // 화면 끝까지 덮게 넉넉히
+            dim.raycastTarget = true; perkG.transform.SetAsFirstSibling();
             perkTitle = T("Title", perkG.transform, "강화를 골라!", 30, GOLD, 200, 200, 400, 44); Gfx.PixShadow(perkTitle, 3);
             perkSub = T("Sub", perkG.transform, "이번 판 동안 계속 유지돼", 14, SUB, 200, 236, 400, 22);
             perkG.SetActive(false);
-            perkRow = Gfx.Rect("PerkRow", stage); Gfx.At(perkRow, 200, 88, 400, 22);
+            perkRow = Gfx.Rect("PerkRow", stage); Gfx.At(perkRow, 200, 94, 400, 22);
         }
 
         void ShowPerks()
         {
-            mode = Mode.Perk; forgeG.SetActive(false); revealG.SetActive(false); fightG.SetActive(false); HideTip();
+            mode = Mode.Perk; forgeG.SetActive(false); revealG.SetActive(false); fightG.SetActive(false); SetScene(false); HideTip();
             foreach (var b in perkCards) Destroy(b.gameObject); perkCards.Clear();
             var offer = Perks.Offer(run.perks);
             if (offer.Count == 0) { StartForge(); return; }
@@ -509,8 +533,37 @@ namespace HammerForge
             partyImg[c].rectTransform.anchoredPosition = new Vector2(0, partyImg[c].rectTransform.sizeDelta.y / 2);
             partyWeap[c] = Gfx.PixImg("W", partyRT[c], "w_old", 2); partyWeap[c].rectTransform.pivot = new Vector2(0.18f, 0.18f);
         }
-        static float MateX(int c) => c == 1 ? 50 : c == 2 ? 20 : 82;
-        static float MateY(int c) => c == 1 ? 8 : c == 2 ? 14 : 3;   // 뒷줄은 살짝 위 단
+        static float MateX(int c) => c == 1 ? 54 : c == 2 ? 12 : 82;
+        static float MateY(int c) => c == 1 ? 27 : c == 2 ? 9 : -6;   // 서로 안 가리게 앞뒤로 벌려 섬
+
+        // ---------- 전투 중 아래쪽 영웅 카드 (얼굴, 무기, +강화, 공격 게이지) ----------
+        readonly Image[] cardWeap = new Image[4], cardFill = new Image[4]; readonly Text[] cardEn = new Text[4]; readonly float[] cdMax = new float[4], cdPrev = new float[4];
+        void BuildCards(Transform t)
+        {
+            for (int c = 0; c < 4; c++)
+            {
+                var p = Gfx.Panel("HeroCard" + c, t, PANEL, DB.ClsCol[c]); Gfx.At(p.rectTransform, 53 + c * 98, 679, 92, 118);
+                var hd = Gfx.PixImg("Head", p.transform, "head_" + DB.ClsSprite[c], 3); var hs = hd.rectTransform.sizeDelta; Gfx.At(hd.rectTransform, 27, 32, hs.x, hs.y);
+                cardWeap[c] = Gfx.PixImg("W", p.transform, "w_old", 2); Gfx.At(cardWeap[c].rectTransform, 65, 32, 32, 32);
+                T("N", p.transform, DB.ClsN[c], 12, INK, 46, 62, 84, 16, TextAnchor.MiddleCenter, true);
+                cardEn[c] = T("E", p.transform, "", 16, DB.ClsCol[c], 46, 81, 84, 20, TextAnchor.MiddleCenter, true);
+                var g = Gfx.Img("CdBg", p.transform, INKK); Gfx.At(g.rectTransform, 46, 101, 72, 10);
+                cardFill[c] = Gfx.Img("Cd", g.transform, DB.ClsCol[c]); var fr = cardFill[c].rectTransform;
+                fr.anchorMin = Vector2.zero; fr.anchorMax = Vector2.one; fr.offsetMin = new Vector2(2, 2); fr.offsetMax = new Vector2(-2, -2);
+            }
+        }
+        void DrawCards()
+        {
+            for (int c = 0; c < 4; c++)
+            {
+                float cd = c == 0 ? heroCd : c == 1 ? arcCd : c == 2 ? healCd : flagCd;
+                if (cd > cdPrev[c]) cdMax[c] = cd; cdPrev[c] = cd;
+                bool stun = c == 2 && healStun > 0;
+                float k = stun ? 1 : cdMax[c] <= 0.31f ? 1 : 1 - Mathf.Clamp01(cd / cdMax[c]);   // 0.3초짜리는 할 일이 없어 기다리는 중
+                cardFill[c].rectTransform.anchorMax = new Vector2(Mathf.Round(k * 34) / 34, 1);
+                cardFill[c].color = stun ? DB.Hex("#6a5a66") : DB.ClsCol[c];
+            }
+        }
 
         void BuildGacha()
         {
@@ -1316,7 +1369,7 @@ namespace HammerForge
 
         void StartForge()
         {
-            mode = Mode.Forge; forgeG.SetActive(true); revealG.SetActive(false); fightG.SetActive(false); perkG.SetActive(false);
+            mode = Mode.Forge; forgeG.SetActive(true); revealG.SetActive(false); fightG.SetActive(false); perkG.SetActive(false); SetScene(false);
             forgeBoss = IsBossWave(run.wave);
             fi = 0; perfStreak = 0; marks.Clear(); markCls.Clear(); cur = 0; dirc = 1; bonusUsed = 0;
             for (int c = 0; c < 4; c++) { bonusGain[c] = 0; pendShown[c] = 0; pendPop[c] = 0; }
@@ -1331,7 +1384,7 @@ namespace HammerForge
             if (forgeBoss) { shake = 10; Sfx.Play("boss"); Haptics.Notify(Haptics.Warning); }
             for (int i = 0; i < 8; i++) { markImgs[i].color = DARK; markImgs[i].gameObject.SetActive(i < 5); markX[i] = MarkTarget(i); markPop[i] = 0; }
             HideTip();
-            if (Tutorial && run.wave == 1) Tip("색깔 칸에 맞춰서 탭!\n맞춘 칸 동료의 무기가 강화돼", 714);
+            if (Tutorial && run.wave == 1) Tip("색깔 칸에 맞춰서 탭!\n맞춘 칸 동료의 무기가 강화돼", 682, 60, true);
         }
 
         // 다음 웨이브 구성을 미리 정하고, 그에 맞춰 급한 영웅 표시
@@ -1383,7 +1436,7 @@ namespace HammerForge
             if (q == 0) tgt = -1;
             marks.Add(q); markCls.Add(tgt);
             markImgs[fi].color = q == 0 ? DB.Hex("#6a5a55") : q == 2 ? DB.ClsCol[tgt] : Color.Lerp(DB.ClsCol[tgt], DARK, 0.5f);
-            if (q > 0) FloatText(40 + zc[tgt] * 320, 572, DB.ClsN[tgt] + (q == 2 ? " ★" : ""), DB.ClsCol[tgt], 15);
+            if (q > 0) FloatText(40 + zc[tgt] * 320, 538, DB.ClsN[tgt] + (q == 2 ? " ★" : ""), DB.ClsCol[tgt], 15);
             hammerT = 0.26f;
             if (q == 2 && tgt == bonusC)
             {
@@ -1391,8 +1444,8 @@ namespace HammerForge
                 bonusUsed++; bonusGain[tgt]++;
                 int ni = MaxStrikes - 1; markImgs[ni].gameObject.SetActive(true); markImgs[ni].color = DARK;
                 markX[ni] = MarkTarget(ni) + 34; markPop[ni] = 1;
-                for (int k = 0; k < 8; k++) Spark(MarkTarget(ni), 672, Random.Range(-160f, 160f), Random.Range(-260f, -80f), 0.5f, GOLD, 4);
-                FloatText(200, 640, "한 칸 더!", GOLD, 28);
+                for (int k = 0; k < 8; k++) Spark(MarkTarget(ni), 664, Random.Range(-160f, 160f), Random.Range(-260f, -80f), 0.5f, GOLD, 4);
+                FloatText(200, 504, "한 칸 더!", GOLD, 28);
                 FloatText(62 + tgt * 92, 100, DB.ClsN[tgt] + " +1", GOLD, 16);
                 Sfx.Play("ticket", 0.8f, 0); Haptics.Notify(Haptics.Success);
                 for (int k = 0; k < 6; k++) Vfx("fx_star", 40 + zc[tgt] * 320, 600, 0.6f, 2.5f, 1.5f, GOLD, 0, Random.Range(-120f, 120f), Random.Range(-200f, -60f), 360);
@@ -1420,7 +1473,7 @@ namespace HammerForge
             }
             heat = Mathf.Max(0.15f, heat - 0.17f);
             if (fi >= MaxStrikes) doneT = 0.75f; else NewZone();
-            if (Tutorial && run.wave == 1 && fi == 1) Tip(q > 0 ? "좋아! 다섯 번 쳐서 무기를 강화해\n! 칸을 퍼펙트로 치면 한 칸 더!" : "아깝다! 색깔 칸에 맞춰서 다시", 714, 52);
+            if (Tutorial && run.wave == 1 && fi == 1) Tip(q > 0 ? "좋아! 다섯 번 쳐서 무기를 강화해\n! 칸을 퍼펙트로 치면 한 칸 더!" : "아깝다! 색깔 칸에 맞춰서 다시", 682, 52, true);
         }
 
         void ForgeStep(float dt)
@@ -1505,32 +1558,36 @@ namespace HammerForge
             if (fightBoss)
             {
                 var B = BossFor(n); float hp = Mathf.Round(baseHp * RawCount(n) * 1.8f);
-                mons.Add(new Mon { boss = B, hp = hp, max = hp, dmg = mdmg * 1.4f, x = 300, size = 46, slamT = 2.4f, specT = 4f });
+                mons.Add(new Mon { boss = B, hp = hp, max = hp, dmg = mdmg * 1.4f, x = 300, vx = 300, vy = 520, size = 46, slamT = 2.4f, specT = 4f });
                 Gfx.SetPix(bossImg, B.sprite, B.scale);
             }
             else
                 for (int i = 0; i < count && i < monVis.Count; i++)
                 {
                     int k = i < nextKinds.Count ? nextKinds[i] : PickKind(n); var md = MonKinds[k]; float hp = Mathf.Round(mhp * md.hp);
-                    mons.Add(new Mon { hp = hp, max = hp, dmg = mdmg * md.dmg, x = 240 + i * 46, size = 18 + Mathf.Min(14, n * 1.2f), hue = ((n * 47 + i * 13) % 360) / 360f, vis = i, kind = k, bcd = 1.4f + i * 0.35f });
+                    mons.Add(new Mon { hp = hp, max = hp, dmg = mdmg * md.dmg, x = 240 + i * 46, row = i % 2, vx = 250 + i * 29, vy = i % 2 == 0 ? 520 : 490, size = 18 + Mathf.Min(14, n * 1.2f), hue = ((n * 47 + i * 13) % 360) / 360f, vis = i, kind = k, bcd = 1.4f + i * 0.35f });
                 }
             for (int i = 0; i < monVis.Count; i++) monVis[i].rt.gameObject.SetActive(!fightBoss && i < mons.Count);
             bossImg.gameObject.SetActive(fightBoss); bossName.gameObject.SetActive(fightBoss); bossHpBg.gameObject.SetActive(fightBoss);
             heroCd = 0.3f; monCd = 0.8f; lunge = hurt = 0; endT = 0; won = false; run.poison = 0;
             Gfx.SetPix(heroWeapon, "w_" + run.w.id, 3);
             for (int c = 1; c < 4; c++) Gfx.SetPix(partyWeap[c], "w_" + run.ws[c].id, 2);
+            SetScene(true); monOrder = -1;
+            for (int c = 0; c < 4; c++) { Gfx.SetPix(cardWeap[c], "w_" + run.ws[c].id, 2); cardEn[c].text = "+" + run.en[c]; cdPrev[c] = 0; }
             arcCd = 0.6f; healCd = 1f; flagCd = 0.8f; arcT = healT = flagT = 0; swingN = 0;
             if (SetN("기사단") >= 3) run.shield = HeroMax() * 0.6f; healStun = 0; for (int c = 0; c < 4; c++) mateHurt[c] = 0;
             endTxt.text = "";
-            if (Tutorial && n == 1) Tip("영웅은 알아서 싸워.\n몬스터를 다 잡으면 다시 단조!", 610); else HideTip();
+            if (Tutorial && n == 1) Tip("영웅은 알아서 싸워.\n몬스터를 다 잡으면 다시 단조!", 578); else HideTip();
         }
 
         void HitMon(Mon m, float dmg, Color col, string txt = null)
         {
             if (m.boss != null && BossIdx(m.boss) == 1) { if (m.armorT > 0) dmg *= 1.5f; else { dmg *= 0.5f; if (txt == null) col = DB.Hex("#9a9aa8"); } }
             m.hp -= dmg; m.hit = 1;
-            ftIdx++;
-            FloatText(m.x + (m.boss != null ? 60 : 0) + (Random.value - 0.5f) * 24, 452 - (ftIdx % 3) * 22, txt ?? Mathf.RoundToInt(dmg).ToString(), col, txt != null ? 20 : 17);
+            // 몬스터마다 숫자 하나(연달아 맞으면 합쳐짐), 치명타 같은 큰 글자는 두 줄 숫자보다 위에 한 번에 하나만
+            float tx = m.vx + (m.boss != null ? 60 : 0), ty = m.boss != null ? 440 : m.vy - 64 - (MonKinds[m.kind].fly ? 28 : 0);
+            if (txt == null) HitText(m, 0, tx, ty, dmg, v => Mathf.RoundToInt(v).ToString(), col, 16);
+            else HitText("big", 1, tx, m.boss != null ? 402 : 370, dmg, v => txt, col, col == GOLD ? 28 : 20);
         }
 
         void KillDead()
@@ -1542,18 +1599,18 @@ namespace HammerForge
                     int g = m.boss != null ? 20 * run.wave : Mathf.RoundToInt(2 * Mathf.Pow(1.15f, run.wave - 1) * MonHpMul(run.wave));   // 합쳐진 몬스터 몫까지
                     g = Mathf.RoundToInt(g * (1 + 0.35f * P("greed")));
                     run.gold += g; mons.RemoveAt(i);
-                    if (m.boss == null) { Poof(m.x, 512, 3, new Color(1, 1, 1, 0.9f)); hitStop = Mathf.Max(hitStop, 0.03f); }
+                    if (m.boss == null) { Poof(m.vx, m.vy - 8, 3, new Color(1, 1, 1, 0.9f)); hitStop = Mathf.Max(hitStop, 0.03f); }
                     if (SetN("용") >= 3) run.hp = Mathf.Min(HeroMax(), run.hp + HeroMax() * 0.05f);
                     if (m.boss != null)
                     {
                         bossImg.gameObject.SetActive(false);
                         run.tickets++; run.bosses++; shake = 18; flash = 0.6f; Sfx.Play("slam", 0.8f); Sfx.Play("ticket"); Haptics.Notify(Haptics.Success);
                         FloatText(200, 340, "뽑기권 +1", GOLD, 32);
-                        for (int k = 0; k < 40; k++) { float a = Random.value * 6.28f, v = 100 + Random.value * 300; Spark(m.x + 60, 460, Mathf.Cos(a) * v, Mathf.Sin(a) * v, 0.9f, GOLD, 6); }
+                        for (int k = 0; k < 40; k++) { float a = Random.value * 6.28f, v = 100 + Random.value * 300; Spark(m.vx + 60, 460, Mathf.Cos(a) * v, Mathf.Sin(a) * v, 0.9f, GOLD, 6); }
                     }
                     else { monVis[m.vis].rt.gameObject.SetActive(false); Sfx.Play("kill", 0.55f, 0.1f); }
                     Sfx.Play("coin", 0.35f, 0.06f);
-                    FloatText(m.x, 420, L.F("+{0}골드", g), GOLD);
+                    HitText("gold", 0, Mathf.Clamp(m.vx, 60, 330), 334, g, v => L.F("+{0}골드", Mathf.RoundToInt(v)), GOLD, 20, 0.6f);
                 }
             if (mons.Count == 0 && endT <= 0)
             {
@@ -1569,10 +1626,10 @@ namespace HammerForge
             if (SetN("기사단") >= 2) dmg *= 0.85f;
             if (run.ws[0].guard > 0) dmg *= 1 - run.ws[0].guard;
             float ab = Mathf.Min(run.shield, dmg); run.shield -= ab; dmg -= ab;
-            if (ab > 0.5f) FloatText(x, 440, L.F("막음 {0}", Mathf.RoundToInt(ab)), DB.Hex("#9fd4ff"), 14);
+            if (ab > 0.5f && dmg <= 0 && !Busy(x)) HitText("block", 0, x, 432, ab, v => L.F("막음 {0}", Mathf.RoundToInt(v)), DB.Hex("#9fd4ff"), 12);
             if (dmg <= 0) return 0;
             run.hp -= dmg; if (x > 100) hurt = 1;
-            FloatText(x, 416, L.T(label) + Mathf.RoundToInt(dmg), RED, 17);
+            HitText("hurt" + label, 0, x, label == "-" ? 432 : 406, dmg, v => L.T(label) + Mathf.RoundToInt(v), RED, label == "-" ? 16 : 20);
             Sfx.Play("hurt", 0.55f, 0.08f);
             if (run.hp <= 0) Die();
             return dmg;
@@ -1596,14 +1653,19 @@ namespace HammerForge
             if (reviveWait) return;   // 부활 광고 고르는 중
             var w = run.w; var T = DB.Types[w.type];
             if (endT > 0) { endT -= dt; if (endT <= 0) AfterFight(); return; }
+            if (mons.Count > 0) mons[0].row = 0;
+            int r0 = 0, r1 = 0;
             for (int i = 0; i < mons.Count; i++)
             {
                 var m = mons[i]; float tx = m.boss != null ? 222 : fightBoss ? 178 + i * 34 : 186 + i * 46;
-                m.x += (tx - m.x) * Mathf.Min(1, dt * 6); m.hit = Mathf.Max(0, m.hit - dt * 4); m.atkT = Mathf.Max(0, m.atkT - dt * 5);
+                // 보이는 자리: 앞줄·뒷줄 두 줄로 서서 7마리도 화면 안에 다 들어옴
+                float vtx = m.boss != null || fightBoss ? tx : m.row == 0 ? 188 + 58 * r0++ : 217 + 58 * r1++, k6 = Mathf.Min(1, dt * 6);
+                m.vx += (vtx - m.vx) * k6; m.vy += ((m.row == 0 ? 520 : 490) - m.vy) * k6;
+                m.x += (tx - m.x) * k6; m.hit = Mathf.Max(0, m.hit - dt * 4); m.atkT = Mathf.Max(0, m.atkT - dt * 5);
                 if (m.burn > 0)
                 {
                     m.burn -= dt; m.hp -= m.burnDps * dt;
-                    if (Random.value < dt * 6) Spark(m.x + (m.boss != null ? 60 : 0) + (Random.value - 0.5f) * 20, 500 - Random.value * 20, 0, -50, 0.4f, FIRE, 4, false, false);
+                    if (Random.value < dt * 6) Spark(m.vx + (m.boss != null ? 60 : 0) + (Random.value - 0.5f) * 20, m.vy - 20 - Random.value * 20, 0, -50, 0.4f, FIRE, 4, false, false);
                 }
             }
             KillDead(); if (endT > 0) return;
@@ -1648,8 +1710,8 @@ namespace HammerForge
                     Vfx("fx_ring", 200, 518, 0.4f, 3f, 12f, DB.Hex("#ffb35a"));
                     for (int k = 0; k < 14; k++) Spark(120 + Random.value * 240, 520, (Random.value - 0.5f) * 80, -80 - Random.value * 160, 0.5f, DB.Hex("#8a6a4a"), 5);
                 }
-                for (int k = 0; k < 6; k++) Spark(front.x - 10 + (front.boss != null ? 20 : 0), 490, (Random.value - 0.3f) * 200, -Random.value * 200, 0.35f, Color.white, 4);
-                Vfx("fx_slash", front.x - 4 + (front.boss != null ? 40 : 0), 486, 0.16f, 3f, 3.6f, DB.Rar[w.r].col, Random.Range(-25f, 25f));
+                for (int k = 0; k < 6; k++) Spark(front.vx - 10 + (front.boss != null ? 20 : 0), 490, (Random.value - 0.3f) * 200, -Random.value * 200, 0.35f, Color.white, 4);
+                Vfx("fx_slash", front.vx - 4 + (front.boss != null ? 40 : 0), 486, 0.16f, 3f, 3.6f, DB.Rar[w.r].col, Random.Range(-25f, 25f));
                 KillDead(); if (endT > 0) return;
             }
             if (PartyStep(dt)) return;
@@ -1680,7 +1742,7 @@ namespace HammerForge
                 {
                     front.windup = rage ? 1.3f : 1.6f; Haptics.Impact(Haptics.Light); Sfx.Play("windup", 0.8f, 0);
                     promptTxt.text = L.T(HitsHealer(front.boss) ? "힐러를 노린다! 탭해서 막기!" : "지금 탭해서 막기!");
-                    if (!save.tutBoss) { tipPause = true; Tip("보스가 강타를 준비해!\n지금 화면을 탭해서 막아!", 610); }
+                    if (!save.tutBoss) { tipPause = true; Tip("보스가 강타를 준비해!\n지금 화면을 탭해서 막아!", 578); }
                     return;
                 }
             }
@@ -1694,6 +1756,8 @@ namespace HammerForge
             }
         }
 
+        /// 보스 그림 가운데 자리: 날개가 화면 오른쪽 끝에 안 닿게 그림이 크면 왼쪽으로
+        float BossOff => Mathf.Min(70, 388 - bossImg.rectTransform.sizeDelta.x / 2 - 222);
         static int BossIdx(BossDef b) => System.Array.IndexOf(Bosses, b);
         Mon BossMon() { foreach (var m in mons) if (m.boss != null) return m; return null; }
 
@@ -1701,7 +1765,7 @@ namespace HammerForge
         bool BossSpecial(float dt)
         {
             var bm = BossMon(); if (bm == null || bm.stun > 0 || endT > 0) return false;
-            bool rage = bm.hp < bm.max / 2; float bx = bm.x + 70;
+            bool rage = bm.hp < bm.max / 2; float bx = bm.x + BossOff;
             switch (BossIdx(bm.boss))
             {
                 case 0: // 슬라임 왕: 체력 2/3, 1/3에서 분열 → 작은 슬라임이 앞을 막음
@@ -1714,7 +1778,7 @@ namespace HammerForge
                         {
                             int vis = Mathf.Min(monVis.Count - 1, (stage - 1) * 2 + k);
                             float hp = Mathf.Round(bm.max * 0.07f);
-                            mons.Insert(0, new Mon { hp = hp, max = hp, dmg = bm.dmg * 0.35f, x = bx - 20 + k * 20, size = 22, hue = Random.value, vis = vis, kind = 0, bcd = 9 });
+                            mons.Insert(0, new Mon { hp = hp, max = hp, dmg = bm.dmg * 0.35f, x = bx - 20 + k * 20, vx = bx - 20 + k * 20, vy = 520, size = 22, hue = Random.value, vis = vis, kind = 0, bcd = 9 });
                             monVis[vis].rt.gameObject.SetActive(true);
                         }
                         Poof(bx, 500, 5, DB.Hex("#7fd18b")); shake = 10; Sfx.Play("hurt", 0.6f, 0.2f);
@@ -1812,7 +1876,7 @@ namespace HammerForge
                     bool fly = tg.boss == null && MonKinds[tg.kind].fly;
                     float a = Atk(1) * (fly ? 1.4f : 1);
                     int hits = bw.dbl > 0 && Random.value < bw.dbl ? 2 : 1;
-                    float tx = tg.x + (tg.boss != null ? 60 : 0);
+                    float tx = tg.vx + (tg.boss != null ? 60 : 0);
                     for (int h = 0; h < hits; h++)
                     {
                         float dmg = a, cp = bw.critP + 0.1f * P("crit"); bool crit = cp > 0 && Random.value < cp;
@@ -1824,7 +1888,7 @@ namespace HammerForge
                         if (bw.chill > 0) Chill(tg, bw.chill);
                         if (P("vamp") > 0) run.hp = Mathf.Min(HeroMax(), run.hp + dmg * 0.03f * P("vamp") * LsMul);
                         if (bw.ls > 0) run.hp = Mathf.Min(HeroMax(), run.hp + dmg * bw.ls * LsMul);   // 용뼈 장궁 흡혈
-                        Vfx("fx_arrow", 60, 486 - h * 6 - (fly ? 30 : 0), Mathf.Max(0.06f, (tx - 60) / 1100), 3, 3, bw.burn > 0 ? DB.Hex("#ffb070") : bw.chill > 0 ? DB.Hex("#bfe8ff") : bw.ls > 0 ? DB.Hex("#ff6a7a") : DB.Hex("#e8e0d0"), 0, 1100, 0);
+                        Vfx("fx_arrow", 68, 478 - h * 6 - (fly ? 30 : 0), Mathf.Max(0.06f, (tx - 60) / 1100), 3, 3, bw.burn > 0 ? DB.Hex("#ffb070") : bw.chill > 0 ? DB.Hex("#bfe8ff") : bw.ls > 0 ? DB.Hex("#ff6a7a") : DB.Hex("#e8e0d0"), 0, 1100, 0);
                     }
                     Sfx.Play("card", 0.35f, 0.15f);
                     KillDead(); if (endT > 0) return true;
@@ -1843,8 +1907,8 @@ namespace HammerForge
                     {
                         healCd = DB.Types[sw.type].spd / MateHaste(); healT = 1;
                         float d = Atk(2) * sw.drain; HitMon(mons[0], d, DB.Hex("#c8243a"), L.F("흡수 {0}", Mathf.RoundToInt(d)));
-                        Vfx("fx_slash", mons[0].x + (mons[0].boss != null ? 40 : 0), 486, 0.2f, 3f, 3.8f, DB.Hex("#c8243a"), 180);
-                        Vfx("fx_ring", 72, 490, 0.4f, 2f, 5f, DB.Hex("#ff6a7a"));
+                        Vfx("fx_slash", mons[0].vx + (mons[0].boss != null ? 40 : 0), 486, 0.2f, 3f, 3.8f, DB.Hex("#c8243a"), 180);
+                        Vfx("fx_ring_thin", 52, 488, 0.4f, 1.5f, 3.5f, new Color(1f, 0.42f, 0.48f, 0.45f));
                         AddHeal(d * 0.7f * HealMul * LsMul);
                         Sfx.Play("hit", 0.4f, 0.1f);
                         KillDead(); if (endT > 0) return true;
@@ -1856,7 +1920,7 @@ namespace HammerForge
                     healCd = DB.Types[sw.type].spd / MateHaste(); healT = 1;
                     if (sw.cleanse) run.poison = 0;
                     AddHeal(Atk(2) * 0.9f * (1 + sw.heal) * HealMul);
-                    Vfx("fx_ring", 72, 490, 0.5f, 2f, 7f, DB.Hex("#7fd18b"));
+                    Vfx("fx_ring_thin", 52, 488, 0.45f, 1.5f, 4f, new Color(0.5f, 0.82f, 0.55f, 0.45f));
                     if (sw.burn > 0) foreach (var o in mons.ToArray()) Burn(o, Atk(2) * sw.burn);
                     for (int k = 0; k < 6; k++) Spark(70 + (Random.value - 0.5f) * 90, 500, 0, -60 - Random.value * 40, 0.6f, DB.Hex("#7fd18b"), 4, false, false);
                     Sfx.Play("coin", 0.3f, 0.05f);
@@ -1872,7 +1936,7 @@ namespace HammerForge
                 {
                     // 덩굴 깃발: 모든 적 묶기
                     flagCd = DB.Types[fw.type].spd / MateHaste(); flagT = 1;
-                    foreach (var o in mons) { Chill(o, fw.root); Poof(o.x + (o.boss != null ? 60 : 0), 515, 2, DB.Hex("#4f9a5a")); }
+                    foreach (var o in mons) { Chill(o, fw.root); Poof(o.vx + (o.boss != null ? 60 : 0), o.vy - 5, 2, DB.Hex("#4f9a5a")); }
                     FloatText(220, 400, "덩굴 묶기!", DB.Hex("#7fd18b"), 16);
                     for (int k = 0; k < 12; k++) Spark(160 + Random.value * 200, 520, 0, -40 - Random.value * 60, 0.6f, DB.Hex("#4f9a5a"), 4, false, false);
                     Sfx.Play("button", 0.5f, 0);
@@ -1891,8 +1955,8 @@ namespace HammerForge
                 {
                     flagCd = DB.Types[fw.type].spd / MateHaste(); flagT = 1;
                     run.shield = Mathf.Min(cap, run.shield + Atk(3) * 1.2f * (1 + fw.shield));
-                    FloatText(82, 398, "보호막", DB.Hex("#9fd4ff"), 14);
-                    Vfx("fx_ring", 74, 480, 0.5f, 7f, 4f, DB.Hex("#9fd4ff"));
+                    if (!Busy(82)) FloatText(82, 412, "보호막", DB.Hex("#9fd4ff"), 14);
+                    Vfx("fx_ring_thin", 74, 484, 0.45f, 5f, 4f, new Color(0.62f, 0.83f, 1f, 0.4f));
                     Sfx.Play("button", 0.5f, 0);
                 }
                 else
@@ -1915,7 +1979,7 @@ namespace HammerForge
             if (bm.boss == null || bm.windup <= 0) return;
             if (tipPause) { HideTip(); save.tutBoss = true; save.Store(); }
             bm.windup = 0; bm.stun = 1.6f; bm.slamT = bm.hp < bm.max / 2 ? 2.2f : 3.4f;
-            if (BossIdx(bm.boss) == 1) { bm.armorT = 4.5f; FloatText(260, 380, "갑옷 깨짐!", GOLD, 22); Poof(bm.x + 70, 500, 4, DB.Hex("#9a9aa8")); }
+            if (BossIdx(bm.boss) == 1) { bm.armorT = 4.5f; FloatText(260, 380, "갑옷 깨짐!", GOLD, 22); Poof(bm.x + BossOff, 500, 4, DB.Hex("#9a9aa8")); }
             float dmg = Atk() * 2.5f * (1 + 0.5f * P("parry"));
             if (P("parry") > 0) { run.hp = Mathf.Min(HeroMax(), run.hp + HeroMax() * 0.2f * P("parry")); FloatText(90, 380, "회복!", DB.Hex("#7fd18b")); }
             lunge = 1; HitMon(bm, dmg, GOLD, L.F("막기! {0}", Mathf.RoundToInt(dmg)));
@@ -2082,7 +2146,7 @@ namespace HammerForge
             if (hpI != hudHp || mI != hudMax || shI != hudShield)
             {
                 hudHp = hpI; hudMax = mI; hudShield = shI;
-                hpTxt.text = L.F("파티 체력 {0}/{1}", hpI, mI) + (shI > 0 ? L.F("  <color=#9fd4ff>보호막 {0}</color>", shI) : "");
+                hpTxt.text = L.F("파티 체력 {0}/{1}", hpI, mI) + (shI > 0 ? L.F("  <color=#9fd4ff>보호막 {0}</color>", shI).Replace("#9fd4ff", "#d8f0ff") : "");
             }
             for (int c = 0; c < 4; c++) if (run.en[c] != hudEn[c]) { hudEn[c] = run.en[c]; chipTxt[c].text = "+" + run.en[c]; }
             // 망치질 중: 지금 끝내면 받을 강화를 영웅 칸 위에 (바뀌면 통통 튐)
@@ -2128,7 +2192,7 @@ namespace HammerForge
                 markX[i] = Mathf.Lerp(markX[i], MarkTarget(i), Mathf.Min(1, dtu * 14));
                 float pp = markPop[i], sz = 22 * (1 + 0.6f * Mathf.Sin(pp * Mathf.PI) * (pp > 0 ? 1 : 0));
                 sz = Mathf.Round(sz / 2) * 2;
-                Gfx.At(markImgs[i].rectTransform, Mathf.Round(markX[i]), 672, sz, sz);
+                Gfx.At(markImgs[i].rectTransform, Mathf.Round(markX[i]), 664, sz, sz);
                 if (pp > 0)
                 {
                     markPop[i] = Mathf.Max(0, pp - dtu * 2.2f);
@@ -2164,7 +2228,7 @@ namespace HammerForge
             heroRT.anchoredPosition = new Vector2(124 + Mathf.Round(lunge * 6) * 3 - hurt * 6, -520);
             Gfx.SetPix(heroImg, lunge > 0.35f ? "hero_2" : Mathf.Floor(time * 2) % 2 == 0 ? "hero" : "hero_1", 3);
             float domeCap = HeroMax() * 0.6f;
-            dome.color = new Color(0.6f, 0.85f, 1f, 0.32f * Mathf.Clamp01(run.shield / domeCap) * (0.85f + 0.15f * Mathf.Sin(time * 4)));
+            dome.color = new Color(0.6f, 0.85f, 1f, 0.16f * Mathf.Clamp01(run.shield / domeCap) * (0.85f + 0.15f * Mathf.Sin(time * 4)));
             for (int c = 1; c < 4; c++)
             {
                 float a = c == 1 ? arcT : c == 2 ? healT : flagT;
@@ -2183,7 +2247,9 @@ namespace HammerForge
             heroWeapon.rectTransform.anchoredPosition = new Vector2(31, 34);
             heroWeapon.rectTransform.localEulerAngles = new Vector3(0, 0, Mathf.Round(swAng / 15) * 15);
 
-            Mon boss = null;
+            DrawCards();
+            Mon boss = null; int order = 17;
+            foreach (var v in monVis) if (v.hpBg.gameObject.activeSelf && !v.rt.gameObject.activeSelf) v.hpBg.gameObject.SetActive(false);
             for (int i = mons.Count - 1; i >= 0; i--)
             {
                 var m = mons[i];
@@ -2192,15 +2258,21 @@ namespace HammerForge
                 float sc = 4;
                 Gfx.SetPix(v.img, md.sprite, sc);
                 float bob = md.fly ? Mathf.Round(Mathf.Sin(time * 6 + i) * 4) * 3 + 48 : Mathf.Floor(time * 4 + i) % 2 * 3;
-                v.rt.anchoredPosition = new Vector2(Mathf.Lerp(m.x, m.swoopX, Mathf.Sin(m.swoop * Mathf.PI)) + m.hit * 10 - Mathf.Sin(m.atkT * Mathf.PI) * 18, -520);
+                order = order * 31 + m.vis * 2 + m.row;
+                v.rt.anchoredPosition = new Vector2(Mathf.Lerp(m.vx, m.swoopX, Mathf.Sin(m.swoop * Mathf.PI)) + m.hit * 10 - Mathf.Sin(m.atkT * Mathf.PI) * 18, -Mathf.Round(m.vy));
                 v.img.rectTransform.localScale = new Vector3(1 + m.hit * 0.25f + m.atkT * 0.1f, 1 - m.hit * 0.2f, 1);
                 v.img.rectTransform.anchoredPosition = new Vector2(0, v.img.rectTransform.sizeDelta.y / 2 + bob);
                 if (m.kind == 0) v.img.color = m.hit > 0.5f ? Color.white : m.burn > 0 ? Color.HSVToRGB(0.055f, 0.8f, 0.95f) : Color.HSVToRGB(m.hue, 0.55f, 0.85f);
                 else v.img.color = m.hit > 0.5f ? DB.Hex("#ff9a9a") : m.burn > 0 ? DB.Hex("#ffb070") : Color.white;
-                v.hpBg.gameObject.SetActive(i < 2);
-                v.hpBg.anchoredPosition = new Vector2(0, v.img.rectTransform.sizeDelta.y + 12 + (md.fly ? bob : 0));
+                if (!v.hpBg.gameObject.activeSelf) v.hpBg.gameObject.SetActive(true);
+                v.hpBg.anchoredPosition = new Vector2(Mathf.Round(m.vx), -Mathf.Round(m.vy) - 9);   // 발밑
                 v.hpFill.anchorMax = new Vector2(Mathf.Clamp01(m.hp / m.max), 1);
-                ToTop(v.rt);
+            }
+            // 뒷줄 먼저, 앞줄 나중에 그림 (줄이 바뀔 때만 순서 다시)
+            if (order != monOrder)
+            {
+                monOrder = order;
+                for (int row = 1; row >= 0; row--) for (int i = mons.Count - 1; i >= 0; i--) if (mons[i].boss == null && mons[i].row == row) monVis[mons[i].vis].rt.SetAsLastSibling();
             }
             bangTxt.gameObject.SetActive(false); promptTxt.gameObject.SetActive(false);
             foreach (var st in stunStars) st.gameObject.SetActive(false);
@@ -2208,7 +2280,7 @@ namespace HammerForge
             {
                 bool rage = boss.hp < boss.max / 2, wind = boss.windup > 0;
                 var bs = bossImg.rectTransform.sizeDelta;
-                float bx = boss.x + 70 + boss.hit * 10 - Mathf.Sin(boss.atkT * Mathf.PI) * 22 + (wind ? (Mathf.Floor(time * 30) % 2) * 4 - 2 : 0);
+                float bx = boss.x + BossOff + boss.hit * 10 - Mathf.Sin(boss.atkT * Mathf.PI) * 22 + (wind ? (Mathf.Floor(time * 30) % 2) * 4 - 2 : 0);
                 Gfx.At(bossImg.rectTransform, bx, 520 - bs.y / 2 + 6, bs.x, bs.y);
                 bool breath = boss.breathT > 0;
                 bossImg.color = boss.hit > 0.5f ? new Color(1, 1, 1, 0.6f) : wind ? (Mathf.Floor(time * 12) % 2 == 0 ? DB.Hex("#ff6a6a") : Color.white)
@@ -2232,11 +2304,7 @@ namespace HammerForge
                         float ang = time * 5 + k * 2.1f; stunStars[k].gameObject.SetActive(true);
                         Gfx.At(stunStars[k].rectTransform, bx + Mathf.Cos(ang) * 40, 520 - bs.y - 6 + Mathf.Sin(ang) * 8, 30, 30);
                     }
-                ToTop(bossImg.transform);
-                ToTop(bangTxt.transform); ToTop(promptTxt.transform);
-                foreach (var st in stunStars) ToTop(st.transform);
             }
-            ToTop(endTxt.transform);
         }
 
         // =====================================================================
@@ -2252,14 +2320,29 @@ namespace HammerForge
             fxs.Add(f);
         }
 
-        void FloatText(float x, float y, string s, Color col, int size = 20)
+        Fx FloatText(float x, float y, string s, Color col, int size = 20)
         {
             var f = textPool.Count > 0 ? textPool.Pop() : null;
             if (f == null) { f = new Fx(); f.txt = Gfx.Txt("FText", fxLayer, "", size, col); Gfx.PixShadow(f.txt, 2); f.rt = f.txt.rectTransform; f.rt.sizeDelta = new Vector2(240, 40); }
             f.rt.gameObject.SetActive(true); f.rt.SetAsLastSibling(); f.rt.anchorMin = f.rt.anchorMax = new Vector2(0, 1); f.txt.text = L.T(s); f.txt.color = col; f.txt.fontSize = Gfx.Snap(size);
-            f.x = x; f.y = y; f.vx = 0; f.vy = -55; f.life = size > 24 ? 1.6f : 0.8f; f.gravity = false; f.smoke = false;
-            fxs.Add(f);
+            f.x = x; f.y = y; f.vx = 0; f.vy = -55; f.life = size > 24 ? 1.6f : 0.8f; f.gravity = false; f.smoke = false; f.key = null; f.age = 0;
+            f.rt.anchoredPosition = new Vector2(x, -y);
+            fxs.Add(f); return f;
         }
+
+        /// 같은 대상(key)에 같은 칸(slot) 글자는 하나만: 금방 또 나오면 숫자를 합치고, 좀 지났으면 새 숫자로 바꿈
+        void HitText(object key, int slot, float x, float y, float val, System.Func<float, string> fmt, Color col, int size, float window = 0.35f)
+        {
+            foreach (var o in fxs)
+                if (o.txt != null && o.slot == slot && Equals(o.key, key))
+                {
+                    if (o.age < window) o.sum += val; else { o.sum = val; o.age = 0; o.y = y; }
+                    o.txt.text = fmt(o.sum); o.txt.color = col; o.txt.fontSize = Gfx.Snap(size); o.life = 0.8f; o.x = x; return;
+                }
+            var f = FloatText(x, y, fmt(val), col, size); f.key = key; f.slot = slot; f.sum = val; f.life = 0.8f; f.vy = -38;
+        }
+        /// 그 근처에 이미 글자가 떠 있으면 true (막음·보호막 같은 작은 글자는 이때 안 띄움)
+        bool Busy(float x) { foreach (var o in fxs) if (o.txt != null && o.y > 360 && Mathf.Abs(o.x - x) < 64) return true; return false; }
 
         void UpdateFx(float dt)
         {
@@ -2267,10 +2350,10 @@ namespace HammerForge
             {
                 var f = fxs[i];
                 if (f.gravity) f.vy += 900 * dt;
-                f.x += f.vx * dt; f.y += f.vy * dt; f.life -= dt;
+                f.x += f.vx * dt; f.y += f.vy * dt; f.life -= dt; f.age += dt;
                 if (f.life <= 0)
                 {
-                    f.rt.gameObject.SetActive(false); fxs.RemoveAt(i);
+                    f.key = null; f.rt.gameObject.SetActive(false); fxs.RemoveAt(i);
                     if (f.txt != null) textPool.Push(f); else sparkPool.Push(f);
                     continue;
                 }

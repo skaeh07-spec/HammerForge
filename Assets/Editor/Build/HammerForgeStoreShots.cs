@@ -15,7 +15,8 @@ namespace HammerForge.EditorTools
     {
         const int W = 1320, H = 2868;
         const string SaveKey = "hammerforge-save", Flag = "hf-shots", Bak = "hf-shots-save", BakHas = "hf-shots-had";
-        static string OutDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Desktop/HammerForge_screenshots");
+        /// HF_SHOT_DIR 로 저장 폴더를 바꿀 수 있음
+        static string OutDir => Environment.GetEnvironmentVariable("HF_SHOT_DIR") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Desktop/HammerForge_screenshots");
         /// 환경 변수 HF_SHOT_LANGS="En,Ja" 로 일부 언어만 찍을 수 있음
         static string[] Langs => (Environment.GetEnvironmentVariable("HF_SHOT_LANGS") ?? "Ko,En,Ja,ZhHant,ZhHans").Split(',');
         const BindingFlags BF = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
@@ -148,6 +149,14 @@ namespace HammerForge.EditorTools
                 g.DebugSub("gacha"); yield return 0.8f; Snap(lang, "check_gacha", true);
                 UnityEngine.Random.InitState(21); Call("Pull", 10, 900); yield return 2.5f; Snap(lang, "check_pull", true);
                 var sv = (SaveData)F("save"); sv.tickets = 12; sv.pity = 0;
+
+                if (lang == "Ko") foreach (int bw in new[] { 5, 10, 15, 20 })   // 보스마다 자리·작은 슬라임 확인
+                {
+                    UnityEngine.Random.InitState(bw); g.DebugStart(bw); yield return 0.3f;
+                    while (ModeName != "Fight") { g.DebugPerfect(); yield return 0.02f; }
+                    var ms = (System.Collections.IList)F("mons"); if (ms.Count > 0) { var bt = ms[0].GetType(); var hf = bt.GetField("hp"); var mf = bt.GetField("max"); mf.SetValue(ms[0], 99999f); hf.SetValue(ms[0], 60000f); }
+                    yield return 1.2f; Snap(lang, "check_boss" + bw, true);
+                }
 
                 // 앱스토어용은 아니고 글자 넘침 확인용
                 g.DebugSub("forge"); yield return 0.6f; Snap(lang, "check_forge", true);
